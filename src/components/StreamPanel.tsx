@@ -4,21 +4,27 @@ import { StreamItem } from '../types/game';
 
 interface StreamPanelProps {
   items: StreamItem[];
+  localPlayerId: string;
 }
 
-export const StreamPanel: React.FC<StreamPanelProps> = ({ items }) => {
+export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId }) => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  // Privacy filter: never display another player's private report
+  const visibleItems = items.filter(
+    (item) => !item.isPrivate || !item.recipientId || item.recipientId === localPlayerId
+  );
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [items.length]);
+  }, [visibleItems.length]);
 
   return (
     <section
       aria-label="Aliran Memo dan Percakapan"
       className="flex-1 min-h-0 overflow-y-auto ledger-scroll px-3 sm:px-4 py-3 space-y-2.5 bg-[#0e1116]"
     >
-      {items.map((item) => {
+      {visibleItems.map((item) => {
         if (item.kind === 'MEMO' && item.memo) {
           const { memo } = item;
           return (
@@ -150,7 +156,6 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ items }) => {
           );
         }
 
-        // SYSTEM
         return (
           <div
             key={item.id}

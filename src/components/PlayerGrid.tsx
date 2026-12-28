@@ -6,17 +6,21 @@ import { soundEngine } from '../utils/sound';
 
 interface PlayerGridProps {
   players: Player[];
+  localPlayerId: string;
   humanRoleId: RoleId;
   phase: GamePhase;
   selectedTargetId: string | null;
+  lockedAction?: boolean;
   onSelectTarget: (playerId: string) => void;
 }
 
 export const PlayerGrid: React.FC<PlayerGridProps> = ({
   players,
+  localPlayerId,
   humanRoleId,
   phase,
   selectedTargetId,
+  lockedAction = false,
   onSelectTarget,
 }) => {
   const humanFaction = ROLES[humanRoleId].faction;
@@ -25,27 +29,28 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
   const bottomRow = players.slice(topCount);
 
   const canSelectPlayer = (p: Player): boolean => {
-    if (!p.isAlive) return false;
+    if (!p.isAlive || lockedAction) return false;
     if (phase === 'MORNING' || phase === 'GAME_OVER') return false;
+    const isMe = p.id === localPlayerId;
     if (phase === 'NIGHT') {
       const myRole = ROLES[humanRoleId];
       if (!myRole.needsNightTarget) return false;
-      // Kasir Utama may protect self; others target another player
-      if (humanRoleId !== 'kasir_utama' && p.isHuman) return false;
+      if (humanRoleId !== 'kasir_utama' && isMe) return false;
       return true;
     }
     if (phase === 'DAY' || phase === 'VOTE') {
-      return !p.isHuman;
+      return !isMe;
     }
     return false;
   };
 
   const renderCard = (p: Player) => {
+    const isMe = p.id === localPlayerId;
     const selectable = canSelectPlayer(p);
     const isSelected = selectedTargetId === p.id;
     const pRole = ROLES[p.roleId];
     const showRole =
-      p.isHuman ||
+      isMe ||
       !p.isAlive ||
       phase === 'GAME_OVER' ||
       (humanFaction === 'HITAM' && pRole.faction === 'HITAM');
@@ -70,7 +75,6 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             : 'bg-[#151b24] border-[#222b3a] cursor-default'
         }`}
       >
-        {/* Top row: Seat & Vote badge */}
         <div className="w-full flex items-center justify-between text-[10px] font-mono-ledger mb-1">
           <span className="text-slate-500">#{p.seat}</span>
           {p.votesReceived > 0 && (
@@ -83,7 +87,6 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
           )}
         </div>
 
-        {/* Avatar */}
         <div
           className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-mono-ledger font-bold text-xs sm:text-sm text-white border border-white/15 mb-1 shrink-0"
           style={{ backgroundColor: p.isAlive ? p.avatarColor : '#334155' }}
@@ -91,13 +94,11 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
           {p.initials}
         </div>
 
-        {/* Name */}
         <div className="text-[11px] sm:text-xs font-semibold text-slate-100 leading-tight truncate w-full">
           {p.name}
-          {p.isHuman && <span className="text-amber-400 ml-1">(Kamu)</span>}
+          {isMe && <span className="text-amber-400 ml-1">(Kamu)</span>}
         </div>
 
-        {/* Role hint if visible */}
         {showRole ? (
           <div
             className={`mt-0.5 text-[9px] sm:text-[10px] font-mono-ledger truncate w-full ${
@@ -117,7 +118,6 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
           </div>
         )}
 
-        {/* DI-PHK Stamp Overlay */}
         {!p.isAlive && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <span className="audit-stamp text-[10px] sm:text-xs text-red-400 bg-[#0e1116]/85 px-2 py-0.5 -rotate-12 rounded-sm shadow">
@@ -134,16 +134,10 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
       aria-label="Grid Pegawai"
       className="shrink-0 px-2.5 sm:px-4 pt-2.5 pb-2 border-b border-[#242e3f] bg-[#10141b] space-y-2"
     >
-      {/* Top Row (4 cards for 7 players) */}
-      <div
-        className={`grid gap-2 ${
-          topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'
-        }`}
-      >
+      <div className={`grid gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
         {topRow.map(renderCard)}
       </div>
 
-      {/* Bottom Row (3 cards centered for 7 players) */}
       <div
         className={`grid gap-2 ${
           bottomRow.length === 3

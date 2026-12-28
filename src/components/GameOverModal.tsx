@@ -7,10 +7,17 @@ import { soundEngine } from '../utils/sound';
 
 interface GameOverModalProps {
   state: GameState;
+  isMultiplayer: boolean;
+  isHost: boolean;
   onPlayAgain: () => void;
 }
 
-export const GameOverModal: React.FC<GameOverModalProps> = ({ state, onPlayAgain }) => {
+export const GameOverModal: React.FC<GameOverModalProps> = ({
+  state,
+  isMultiplayer,
+  isHost,
+  onPlayAgain,
+}) => {
   const [copied, setCopied] = useState(false);
 
   if (state.phase !== 'GAME_OVER' || !state.winner) return null;
@@ -25,7 +32,6 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({ state, onPlayAgain
       soundEngine.playClick();
       setTimeout(() => setCopied(false), 2200);
     } catch {
-      // Fallback textarea copy
       const ta = document.createElement('textarea');
       ta.value = text;
       document.body.appendChild(ta);
@@ -40,7 +46,6 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({ state, onPlayAgain
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-6">
       <div className="w-full max-w-xl max-h-[90dvh] bg-[#141922] border border-[#2c384d] rounded-lg shadow-2xl flex flex-col overflow-hidden">
-        {/* Banner */}
         <div
           className={`px-5 py-4 border-b border-[#263042] ${
             state.winner.faction === 'PUTIH'
@@ -74,13 +79,13 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({ state, onPlayAgain
           </div>
         </div>
 
-        {/* Full Role Reveal */}
         <div className="flex-1 overflow-y-auto ledger-scroll p-4 space-y-2">
           <div className="text-[11px] font-mono-ledger text-slate-400 uppercase mb-1">
             Pengungkapan Identitas Seluruh Kursi
           </div>
           {state.players.map((p) => {
             const role = ROLES[p.roleId];
+            const isMe = p.id === state.humanPlayerId;
             return (
               <div
                 key={p.id}
@@ -90,7 +95,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({ state, onPlayAgain
                   <span className="font-mono-ledger text-slate-500">#{p.seat}</span>
                   <span className="font-semibold text-slate-100 truncate">
                     {p.name}
-                    {p.isHuman && <span className="text-amber-400 ml-1">(Kamu)</span>}
+                    {isMe && <span className="text-amber-400 ml-1">(Kamu)</span>}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -120,7 +125,6 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({ state, onPlayAgain
           })}
         </div>
 
-        {/* Footer Buttons */}
         <div className="p-3.5 border-t border-[#242e3f] bg-[#11151c] grid sm:grid-cols-2 gap-2">
           <button
             type="button"
@@ -140,17 +144,23 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({ state, onPlayAgain
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onPlayAgain();
-            }}
-            className="py-2.5 px-3 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>MAIN LAGI (KEMBALI KE LOBI)</span>
-          </button>
+          {!isMultiplayer || isHost ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onPlayAgain();
+              }}
+              className="py-2.5 px-3 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>{isMultiplayer ? 'MAIN LAGI DI ROOM INI' : 'MAIN LAGI (KEMBALI KE LOBI)'}</span>
+            </button>
+          ) : (
+            <div className="py-2.5 px-3 rounded bg-[#161c26] border border-[#263042] text-slate-400 font-mono-ledger text-[11px] flex items-center justify-center">
+              Menunggu Host memulai ulang room...
+            </div>
+          )}
         </div>
       </div>
     </div>

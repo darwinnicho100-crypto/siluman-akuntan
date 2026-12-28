@@ -1,22 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Bot,
+  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
+  Crown,
+  Link2,
+  LogOut,
+  Play,
   Users,
-  Bot,
   Volume2,
   VolumeX,
-  Wrench,
   WifiOff,
-  Copy,
-  Check,
+  Wrench,
 } from 'lucide-react';
 import { getActiveRoleIds, ROLES } from '../data/roles';
 import {
   generateRoomCode,
+  getInviteLink,
   isMultiplayerConfigured,
-  multiplayerService,
+  parseRoomCodeFromUrl,
   RoomParticipant,
 } from '../services/multiplayer';
 import { RoleId } from '../types/game';
@@ -27,92 +32,116 @@ interface LobbyScreenProps {
   muted: boolean;
   onToggleMute: () => void;
   onOpenGlossary: () => void;
-  onStartMatch: (opts: {
+  onStartSoloMatch: (opts: {
     humanName: string;
     humanRoleId: RoleId;
     expansionEnabled: boolean;
     playerCount: number;
   }) => void;
+  // Multiplayer room state managed by App
+  localPeerId: string;
+  activeRoomCode: string | null;
+  isRoomHost: boolean;
+  participants: RoomParticipant[];
+  roomStatus: string | null;
+  onJoinOrCreateRoom: (roomCode: string, playerName: string, asHost: boolean) => { ok: boolean; error?: string };
+  onLeaveRoom: () => void;
+  onStartMultiplayerMatch: (opts: { expansionEnabled: boolean; playerCount: number }) => void;
 }
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   muted,
   onToggleMute,
   onOpenGlossary,
-  onStartMatch,
+  onStartSoloMatch,
+  localPeerId,
+  activeRoomCode,
+  isRoomHost,
+  participants,
+  roomStatus,
+  onJoinOrCreateRoom,
+  onLeaveRoom,
+  onStartMultiplayerMatch,
 }) => {
-  const [mode, setMode] = useState<'solo' | 'multiplayer'>('solo');
+  const initialRoomFromUrl = parseRoomCodeFromUrl();
+  const [mode, setMode] = useState<'solo' | 'multiplayer'>(
+    initialRoomFromUrl || activeRoomCode ? 'multiplayer' : 'solo'
+  );
   const [playerName, setPlayerName] = useState('Darwin');
   const [expansionEnabled, setExpansionEnabled] = useState(false);
   const [playerCount, setPlayerCount] = useState(7);
   const [lockedRoleId, setLockedRoleId] = useState<RoleId | null>(null);
   const [devOpen, setDevOpen] = useState(false);
 
-  // Multiplayer UI state
-  const [roomCodeInput, setRoomCodeInput] = useState('');
-  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
-  const [participants, setParticipants] = useState<RoomParticipant[]>([]);
+  const [roomCodeInput, setRoomCodeInput] = useState(initialRoomFromUrl ?? '');
   const [mpMessage, setMpMessage] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  useEffect(() => {
+    if (activeRoomCode) {
+      setMode('multiplayer');
+    }
+  }, [activeRoomCode]);
 
   const activeRoleIds = getActiveRoleIds(expansionEnabled, playerCount);
   const mpConfigured = isMultiplayerConfigured();
 
   const handleToggleExpansion = (checked: boolean) => {
-    if (lockedRoleId) return; // keep 1x lock integrity
+    if (lockedRoleId && mode === 'solo') return;
     setExpansionEnabled(checked);
     setPlayerCount(checked ? 10 : 7);
   };
 
   const handleCreateRoom = () => {
+    soundEngine.playClick();
     const code = generateRoomCode();
-    const res = multiplayerService.joinRoom(
-      code,
-      {
-        id: `u-${Date.now()}`,
-        name: playerName.trim() || 'Host',
-        isHost: true,
-        joinedAt: new Date().toISOString(),
-      },
-      setParticipants
-    );
+    const res = onJoinOrCreateRoom(code, playerName.trim() || 'Host', true);
     if (!res.ok) {
       setMpMessage(res.error ?? 'Gagal membuat room.');
-      return;
+    } else {
+      setMpMessage(null);
     }
-    setActiveRoomCode(code);
-    setMpMessage(null);
   };
 
   const handleJoinRoom = () => {
-    const code = roomCodeInput.trim().toUpperCase();
+    soundEngine.playClick();
+    const code = roomCodeInput.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length < 4) {
       setMpMessage('Masukkan kode room 6 karakter yang valid.');
       return;
     }
-    const res = multiplayerService.joinRoom(
-      code,
-      {
-        id: `u-${Date.now()}`,
-        name: playerName.trim() || 'Peserta',
-        isHost: false,
-        joinedAt: new Date().toISOString(),
-      },
-      setParticipants
-    );
+    const res = onJoinOrCreateRoom(code, playerName.trim() || 'Peserta', false);
     if (!res.ok) {
       setMpMessage(res.error ?? 'Gagal bergabung ke room.');
-      return;
+    } else {
+      setMpMessage(null);
     }
-    setActiveRoomCode(code);
-    setMpMessage(null);
   };
 
+  const copyText = async (text: string, onDone: () => void) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    soundEngine.playClick();
+    onDone();
+  };
+
+  const effectiveTotalSeats = expansionEnabled || participants.length > 7
+    ? Math.max(8, Math.min(10, Math.max(playerCount, participants.length)))
+    : 7;
+  const botFillCount = Math.max(0, effectiveTotalSeats - participants.length);
   const lockedRole = lockedRoleId ? ROLES[lockedRoleId] : null;
 
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-[#0e1116] overflow-hidden">
-      {/* Header */}
       <header className="shrink-0 px-4 py-3 border-b border-[#242e3f] bg-[#11151c] flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -148,7 +177,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </div>
       </header>
 
-      {/* Main scrollable lobby card */}
       <main className="flex-1 min-h-0 overflow-y-auto ledger-scroll p-3 sm:p-6 flex justify-center">
         <div className="w-full max-w-3xl space-y-4 my-auto">
           {/* Mode Switcher */}
@@ -157,6 +185,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
+                if (activeRoomCode) onLeaveRoom();
                 setMode('solo');
               }}
               className={`py-2 px-3 rounded text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
@@ -166,7 +195,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               }`}
             >
               <Bot className="w-4 h-4" />
-              <span>Solo Playtest (vs Smart Bot AI)</span>
+              <span>Solo Playtest (vs Bot AI)</span>
             </button>
             <button
               type="button"
@@ -181,7 +210,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               }`}
             >
               <Users className="w-4 h-4" />
-              <span>Multiplayer Online (6–10)</span>
+              <span>Multiplayer Online (2–10)</span>
             </button>
           </div>
 
@@ -190,14 +219,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-slate-100">
-                    Ruang Sidang Multiplayer (Kode Room)
+                    Ruang Sidang Multiplayer (Kode Room &amp; Link Undangan)
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Arsitektur sinkronisasi room berbasis Supabase Realtime untuk 6–10 pemain.
+                    Main bareng 2–10 teman lintas HP/laptop secara real-time. Kursi kosong otomatis diisi Smart Bot AI.
                   </p>
                 </div>
                 <span
-                  className={`text-[10px] font-mono-ledger px-2 py-0.5 rounded border ${
+                  className={`text-[10px] font-mono-ledger px-2 py-0.5 rounded border shrink-0 ${
                     mpConfigured
                       ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800'
                       : 'bg-amber-950/60 text-amber-300 border-amber-800'
@@ -211,38 +240,57 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <div className="p-3.5 rounded bg-[#10141b] border border-amber-800/60 space-y-2">
                   <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
                     <WifiOff className="w-4 h-4" />
-                    <span>Server Realtime Belum Terhubung di Deployment Ini</span>
+                    <span>Server Realtime Belum Terhubung</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Untuk mengaktifkan room online, tambahkan{' '}
-                    <code className="font-mono-ledger text-amber-200">VITE_SUPABASE_URL</code> dan{' '}
-                    <code className="font-mono-ledger text-amber-200">VITE_SUPABASE_ANON_KEY</code>{' '}
-                    pada Environment Variables Vercel. Sementara itu, kamu bisa langsung bermain tanpa
-                    setup di Mode Solo Playtest melawan Smart Bot AI.
+                    Tambahkan <code className="font-mono-ledger text-amber-200">VITE_SUPABASE_URL</code> dan{' '}
+                    <code className="font-mono-ledger text-amber-200">VITE_SUPABASE_ANON_KEY</code> pada Environment Variables.
+                    Sementara itu, kamu bisa langsung bermain di Mode Solo Playtest.
                   </p>
                   <button
                     type="button"
                     onClick={() => setMode('solo')}
                     className="mt-1 px-3 py-2 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer"
                   >
-                    Buka Mode Solo Playtest Sekarang
+                    Buka Mode Solo Playtest
                   </button>
                 </div>
-              ) : (
-                <div className="space-y-3">
+              ) : !activeRoomCode ? (
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-mono-ledger text-slate-400 uppercase">
+                      Nama Pegawai Kamu
+                    </label>
+                    <input
+                      type="text"
+                      value={playerName}
+                      onChange={(e) => setPlayerName(e.target.value)}
+                      maxLength={24}
+                      className="w-full px-3 py-2 rounded bg-[#0e1116] border border-[#2c384d] text-sm text-slate-100 focus:outline-none focus:border-amber-500"
+                      placeholder="Masukkan namamu..."
+                    />
+                  </div>
+
                   <div className="grid sm:grid-cols-2 gap-3">
-                    <div className="p-3 rounded bg-[#10141b] border border-[#263042] space-y-2">
-                      <div className="text-xs font-bold text-slate-200">Buat Room Baru</div>
+                    <div className="p-3.5 rounded bg-[#10141b] border border-[#263042] space-y-2.5">
+                      <div className="text-xs font-bold text-slate-100">Buat Room Baru (Sebagai Host)</div>
+                      <p className="text-[11px] text-slate-400">
+                        Dapatkan kode 6 karakter &amp; link undangan untuk dibagikan ke teman.
+                      </p>
                       <button
                         type="button"
                         onClick={handleCreateRoom}
-                        className="w-full py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer"
+                        className="w-full py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer transition"
                       >
-                        Buat Kode Room 6 Karakter
+                        Buat Room Sekarang
                       </button>
                     </div>
-                    <div className="p-3 rounded bg-[#10141b] border border-[#263042] space-y-2">
-                      <div className="text-xs font-bold text-slate-200">Gabung dengan Kode</div>
+
+                    <div className="p-3.5 rounded bg-[#10141b] border border-[#263042] space-y-2.5">
+                      <div className="text-xs font-bold text-slate-100">Gabung Room Teman</div>
+                      <p className="text-[11px] text-slate-400">
+                        Masukkan kode room 6 karakter dari Host atau buka link undangan.
+                      </p>
                       <div className="flex gap-1.5">
                         <input
                           type="text"
@@ -250,12 +298,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                           onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
                           maxLength={6}
                           placeholder="KODE6X"
-                          className="flex-1 px-2.5 py-1.5 rounded bg-[#0e1116] border border-[#2c384d] font-mono-ledger text-xs uppercase text-slate-100"
+                          className="flex-1 px-2.5 py-2 rounded bg-[#0e1116] border border-[#2c384d] font-mono-ledger text-xs uppercase text-slate-100 tracking-widest"
                         />
                         <button
                           type="button"
                           onClick={handleJoinRoom}
-                          className="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer"
+                          className="px-4 py-2 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs cursor-pointer transition"
                         >
                           Gabung
                         </button>
@@ -264,38 +312,145 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   </div>
 
                   {mpMessage && <div className="text-xs text-red-400">{mpMessage}</div>}
-
-                  {activeRoomCode && (
-                    <div className="p-3 rounded bg-[#10141b] border border-emerald-800/60 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono-ledger text-emerald-300">
-                          ROOM AKTIF: <strong>{activeRoomCode}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(activeRoomCode);
+                </div>
+              ) : (
+                /* Inside Active Multiplayer Room Lobby */
+                <div className="space-y-4">
+                  <div className="p-3.5 rounded-md bg-[#10141b] border border-emerald-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[10px] font-mono-ledger text-emerald-400 uppercase">
+                        ROOM AKTIF {roomStatus ? `• ${roomStatus}` : ''}
+                      </div>
+                      <div className="text-2xl font-mono-ledger font-extrabold tracking-[0.2em] text-slate-100">
+                        {activeRoomCode}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(activeRoomCode, () => {
                             setCopiedCode(true);
-                            setTimeout(() => setCopiedCode(false), 1500);
-                          }}
-                          className="text-xs text-slate-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                            setTimeout(() => setCopiedCode(false), 1800);
+                          })
+                        }
+                        className="px-3 py-1.5 rounded bg-[#1a222e] hover:bg-[#242f40] border border-[#2c384d] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-amber-400" />}
+                        <span>{copiedCode ? 'Kode Disalin' : 'Salin Kode'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(getInviteLink(activeRoomCode), () => {
+                            setCopiedLink(true);
+                            setTimeout(() => setCopiedLink(false), 1800);
+                          })
+                        }
+                        className="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Link2 className="w-3.5 h-3.5" />}
+                        <span>{copiedLink ? 'Link Disalin!' : 'Salin Link Undangan'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={onLeaveRoom}
+                        className="px-2.5 py-1.5 rounded bg-red-950/60 hover:bg-red-900/60 border border-red-800/70 text-red-300 text-xs flex items-center gap-1 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Keluar</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Participant List + Bot Fill Summary */}
+                  <div className="p-3.5 rounded-md bg-[#10141b] border border-[#263042] space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-100">
+                        Daftar Pegawai di Ruang Tunggu ({participants.length}/{effectiveTotalSeats})
+                      </span>
+                      <span className="text-[11px] font-mono-ledger text-amber-300">
+                        {participants.length} pemain hadir • {botFillCount} kursi kosong akan diisi Bot AI
+                      </span>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-2">
+                      {participants.map((p, idx) => (
+                        <div
+                          key={p.id}
+                          className="px-3 py-2 rounded bg-[#151c27] border border-[#263042] flex items-center justify-between text-xs"
                         >
-                          {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                          <span>{copiedCode ? 'Disalin' : 'Salin Kode'}</span>
-                        </button>
+                          <span className="font-semibold text-slate-100 flex items-center gap-1.5 truncate">
+                            <span className="font-mono-ledger text-slate-500">#{idx + 1}</span>
+                            <span className="truncate">{p.name}</span>
+                            {p.id === localPeerId && (
+                              <span className="text-amber-400 text-[10px]">(Kamu)</span>
+                            )}
+                          </span>
+                          {p.isHost && (
+                            <span className="text-[10px] font-mono-ledger px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-700/60 flex items-center gap-1 shrink-0">
+                              <Crown className="w-3 h-3" />
+                              HOST
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Host Controls */}
+                  {isRoomHost ? (
+                    <div className="space-y-3">
+                      <div className="p-3 rounded bg-[#10141b] border border-[#263042] flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-bold text-slate-100">
+                            Mode Ekspansi (8–10 Pemain)
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            Aktifkan Makelar Faktur, Konsultan Eksternal &amp; Petugas Pajak Independen
+                          </div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={expansionEnabled}
+                          onChange={(e) => handleToggleExpansion(e.target.checked)}
+                          className="w-4 h-4 accent-amber-500 cursor-pointer"
+                        />
                       </div>
-                      <div className="text-xs text-slate-400">
-                        Peserta terhubung ({participants.length}/10):{' '}
-                        {participants.map((p) => p.name).join(', ') || playerName}
-                      </div>
+
+                      <button
+                        type="button"
+                        disabled={participants.length < 2}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onStartMultiplayerMatch({
+                            expansionEnabled,
+                            playerCount: effectiveTotalSeats,
+                          });
+                        }}
+                        className="w-full py-3 rounded bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+                      >
+                        <Play className="w-4 h-4" />
+                        <span>
+                          {participants.length < 2
+                            ? `MENUNGGU MINIMAL 2 PEMAIN (${participants.length}/2 HADIR)`
+                            : `MULAI PERTANDINGAN (${participants.length} PEMAIN + ${botFillCount} BOT AI)`}
+                        </span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded bg-[#10141b] border border-[#263042] text-center text-xs font-mono-ledger text-amber-300">
+                      Menunggu Host memulai sidang audit...
                     </div>
                   )}
                 </div>
               )}
             </div>
           ) : (
+            /* Solo Playtest Lobby */
             <div className="rounded-lg bg-[#141922] border border-[#242e3f] p-4 sm:p-5 grid md:grid-cols-2 gap-5 items-center">
-              {/* Left: Setup + Role Reveal Card */}
               <div className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-mono-ledger text-slate-400 uppercase">
@@ -311,7 +466,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   />
                 </div>
 
-                {/* Expansion Toggle */}
                 <div className="p-3 rounded bg-[#10141b] border border-[#263042] flex items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-bold text-slate-100">
@@ -352,7 +506,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   </div>
                 )}
 
-                {/* Role Reveal Card */}
                 {lockedRole ? (
                   <div className="p-3.5 rounded-md bg-[#10141b] border border-amber-500/80 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
@@ -389,7 +542,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 )}
               </div>
 
-              {/* Right: 1x-Locked Roulette Spinner */}
               <div className="flex flex-col items-center justify-center py-2">
                 <RouletteWheel
                   roleIds={activeRoleIds}
@@ -397,7 +549,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   onRoleLocked={(r) => setLockedRoleId(r)}
                   onAcceptAndEnter={() => {
                     if (!lockedRoleId) return;
-                    onStartMatch({
+                    onStartSoloMatch({
                       humanName: playerName.trim() || 'Anda',
                       humanRoleId: lockedRoleId,
                       expansionEnabled,
@@ -409,7 +561,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </div>
           )}
 
-          {/* Collapsible Dev Mode: Manual Role Picker */}
+          {/* Collapsible Dev Mode: Manual Role Picker (Solo only) */}
           {mode === 'solo' && (
             <div className="rounded-md bg-[#11151c] border border-[#222b3a] overflow-hidden">
               <button
@@ -434,7 +586,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         type="button"
                         onClick={() => {
                           soundEngine.playClick();
-                          onStartMatch({
+                          onStartSoloMatch({
                             humanName: playerName.trim() || 'Anda',
                             humanRoleId: rid,
                             expansionEnabled,

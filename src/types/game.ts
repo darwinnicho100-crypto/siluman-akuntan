@@ -61,6 +61,7 @@ export interface Player {
   avatarColor: string;
   roleId: RoleId;
   isHuman: boolean;
+  peerId?: string; // Unique multiplayer session ID for human players
   isAlive: boolean;
   firedOnDay: number | null;
   votesReceived: number;
@@ -111,6 +112,7 @@ export interface StreamItem {
   senderId?: string;
   senderName?: string;
   senderSeat?: number;
+  recipientId?: string; // When set, only visible to this playerId
   title?: string;
   body: string;
   memo?: MorningMemo;
@@ -152,7 +154,9 @@ export interface GameState {
   expansionEnabled: boolean;
   playerCount: number;
   players: Player[];
-  humanPlayerId: string;
+  humanPlayerId: string; // Local viewer's player ID
+  isMultiplayer?: boolean;
+  roomCode?: string;
   hrdSidakUsed: boolean;
   selectedTargetId: string | null;
   selectedFraudSchemeId: FraudSchemeId | null;

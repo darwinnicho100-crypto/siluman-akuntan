@@ -24,6 +24,19 @@ import {
 
 const OPINION_ORDER: AuditOpinion[] = ['WTP', 'WDP', 'WDP-', 'PAILIT'];
 
+const HUMAN_AVATAR_COLORS = [
+  '#d97706',
+  '#2563eb',
+  '#059669',
+  '#dc2626',
+  '#7c3aed',
+  '#0891b2',
+  '#db2777',
+  '#ca8a04',
+  '#0d9488',
+  '#ea580c',
+];
+
 export function degradeOpinion(current: AuditOpinion): AuditOpinion {
   const idx = OPINION_ORDER.indexOf(current);
   if (idx < 0 || idx >= OPINION_ORDER.length - 1) return 'PAILIT';
@@ -32,6 +45,18 @@ export function degradeOpinion(current: AuditOpinion): AuditOpinion {
 
 function nowTime(): string {
   return new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+function getInitials(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return 'PG';
+  return (
+    cleaned
+      .split(/\s+/)
+      .map((w) => w[0]?.toUpperCase() ?? '')
+      .join('')
+      .slice(0, 2) || 'PG'
+  );
 }
 
 function shuffle<T>(arr: T[], rng: RngFn): T[] {
@@ -46,6 +71,20 @@ function shuffle<T>(arr: T[], rng: RngFn): T[] {
 export interface InitMatchOptions {
   humanName?: string;
   humanRoleId: RoleId;
+  expansionEnabled?: boolean;
+  playerCount?: number;
+  rng?: RngFn;
+}
+
+export interface MultiplayerParticipantInput {
+  id: string; // peerId
+  name: string;
+}
+
+export interface InitMultiplayerMatchOptions {
+  roomCode: string;
+  participants: MultiplayerParticipantInput[];
+  localPeerId: string;
   expansionEnabled?: boolean;
   playerCount?: number;
   rng?: RngFn;
@@ -66,17 +105,12 @@ export function initMatch(options: InitMatchOptions): GameState {
 
   const botProfiles = shuffle(BOT_PROFILES, rng).slice(0, playerCount - 1);
   const humanName = (options.humanName ?? 'Anda').trim() || 'Anda';
-  const humanInitials = humanName
-    .split(/\s+/)
-    .map((w) => w[0]?.toUpperCase() ?? '')
-    .join('')
-    .slice(0, 2) || 'AN';
 
   const humanPlayer: Player = {
     id: 'p-human',
     seat: 1,
     name: humanName,
-    initials: humanInitials,
+    initials: getInitials(humanName),
     avatarColor: '#d97706',
     roleId: options.humanRoleId,
     isHuman: true,
@@ -99,8 +133,80 @@ export function initMatch(options: InitMatchOptions): GameState {
   }));
 
   const players = [humanPlayer, ...bots];
+  return buildInitialState({
+    players,
+    humanPlayerId: humanPlayer.id,
+    expansionEnabled,
+    playerCount,
+    isMultiplayer: false,
+  });
+}
+
+export function initMultiplayerMatch(options: InitMultiplayerMatchOptions): GameState {
+  const rng = options.rng ?? Math.random;
+  const humans = options.participants.slice(0, 10);
+  const expansionEnabled = Boolean(options.expansionEnabled) || humans.length > 7;
+  const targetCount = expansionEnabled
+    ? Math.max(8, Math.min(10, Math.max(options.playerCount ?? 10, humans.length)))
+    : 7;
+
+  const activeRoles = shuffle(getActiveRoleIds(expansionEnabled, targetCount), rng);
+  const botCount = Math.max(0, targetCount - humans.length);
+  const botProfiles = shuffle(BOT_PROFILES, rng).slice(0, botCount);
+
+  const humanPlayers: Player[] = humans.map((h, idx) => ({
+    id: `p-mp-${idx + 1}`,
+    seat: idx + 1,
+    name: h.name.trim() || `Pemain ${idx + 1}`,
+    initials: getInitials(h.name || `P${idx + 1}`),
+    avatarColor: HUMAN_AVATAR_COLORS[idx % HUMAN_AVATAR_COLORS.length],
+    roleId: activeRoles[idx],
+    isHuman: true,
+    peerId: h.id,
+    isAlive: true,
+    firedOnDay: null,
+    votesReceived: 0,
+  }));
+
+  const botPlayers: Player[] = botProfiles.map((profile, idx) => ({
+    id: `p-bot-${idx + 1}`,
+    seat: humans.length + idx + 1,
+    name: `${profile.name} (Bot)`,
+    initials: profile.initials,
+    avatarColor: profile.avatarColor,
+    roleId: activeRoles[humans.length + idx],
+    isHuman: false,
+    isAlive: true,
+    firedOnDay: null,
+    votesReceived: 0,
+  }));
+
+  const players = [...humanPlayers, ...botPlayers];
+  const localPlayer =
+    players.find((p) => p.peerId === options.localPeerId) ?? humanPlayers[0];
+
+  return buildInitialState({
+    players,
+    humanPlayerId: localPlayer.id,
+    expansionEnabled,
+    playerCount: targetCount,
+    isMultiplayer: true,
+    roomCode: options.roomCode,
+  });
+}
+
+function buildInitialState(args: {
+  players: Player[];
+  humanPlayerId: string;
+  expansionEnabled: boolean;
+  playerCount: number;
+  isMultiplayer: boolean;
+  roomCode?: string;
+}): GameState {
+  const { players, humanPlayerId, expansionEnabled, playerCount, isMultiplayer, roomCode } = args;
+
   const botSuspicion: Record<string, Record<string, number>> = {};
-  for (const b of bots) {
+  for (const b of players.filter((p) => !p.isHuman)) {
     botSuspicion[b.id] = {};
     for (const target of players) {
       if (target.id !== b.id) {
@@ -109,35 +215,60 @@ export function initMatch(options: InitMatchOptions): GameState {
     }
   }
 
-  const roleDef = ROLES[options.humanRoleId];
   const introItems: StreamItem[] = [
     {
       id: 'sys-start',
       day: 1,
       phase: 'NIGHT',
       kind: 'SYSTEM',
-      title: 'SIDANG AUDIT FORENSIK DIMULAI',
-      body: `Identitas rahasiamu: ${roleDef.name} (${roleDef.faction === 'PUTIH' ? 'Tim Putih' : roleDef.faction === 'HITAM' ? 'Sindikat Gelap' : 'Netral Solo'}). Kas awal Rp 1.000 Jt • Opini Audit WTP.`,
+      title: isMultiplayer
+        ? `SIDANG AUDIT MULTIPLAYER • ROOM ${roomCode}`
+        : 'SIDANG AUDIT FORENSIK DIMULAI',
+      body: `Kas awal Rp 1.000 Jt • Opini Audit WTP • ${playerCount} kursi aktif (${
+        players.filter((p) => p.isHuman).length
+      } pemain, ${players.filter((p) => !p.isHuman).length} Bot AI).`,
       timestamp: nowTime(),
     },
   ];
 
-  // If human is Tim Hitam, reveal Syndicate partners privately
-  if (roleDef.faction === 'HITAM') {
-    const partners = players
-      .filter((p) => p.id !== humanPlayer.id && ROLES[p.roleId].faction === 'HITAM')
-      .map((p) => `${p.name} (${ROLES[p.roleId].name})`);
-    if (partners.length > 0) {
-      introItems.push({
-        id: 'sys-syndicate-partners',
-        day: 1,
-        phase: 'NIGHT',
-        kind: 'PRIVATE_REPORT',
-        title: 'SALURAN RAHASIA SINDIKAT',
-        body: `Rekan Sindikat Gelap kamu: ${partners.join(', ')}. Jaga alibi kalian dan jangan sampai terbongkar!`,
-        isPrivate: true,
-        timestamp: nowTime(),
-      });
+  // Add private identity + syndicate partner messages for each human player
+  for (const hp of players.filter((p) => p.isHuman)) {
+    const roleDef = ROLES[hp.roleId];
+    introItems.push({
+      id: `sys-id-${hp.id}`,
+      day: 1,
+      phase: 'NIGHT',
+      kind: 'PRIVATE_REPORT',
+      recipientId: hp.id,
+      isPrivate: true,
+      title: 'IDENTITAS RAHASIA KAMU',
+      body: `Jabatan: ${roleDef.name} (${
+        roleDef.faction === 'PUTIH'
+          ? 'Tim Putih'
+          : roleDef.faction === 'HITAM'
+          ? 'Sindikat Gelap'
+          : 'Netral Solo'
+      }) — Ability: ${roleDef.abilityName}.`,
+      timestamp: nowTime(),
+    });
+
+    if (roleDef.faction === 'HITAM') {
+      const partners = players
+        .filter((p) => p.id !== hp.id && ROLES[p.roleId].faction === 'HITAM')
+        .map((p) => `${p.name} (${ROLES[p.roleId].name})`);
+      if (partners.length > 0) {
+        introItems.push({
+          id: `sys-syndicate-${hp.id}`,
+          day: 1,
+          phase: 'NIGHT',
+          kind: 'PRIVATE_REPORT',
+          recipientId: hp.id,
+          isPrivate: true,
+          title: 'SALURAN RAHASIA SINDIKAT',
+          body: `Rekan Sindikat Gelap kamu: ${partners.join(', ')}. Jaga alibi kalian!`,
+          timestamp: nowTime(),
+        });
+      }
     }
   }
 
@@ -145,7 +276,7 @@ export function initMatch(options: InitMatchOptions): GameState {
     {
       day: 1,
       phase: 'MULAI',
-      text: `Pertandingan dimulai (${playerCount} pemain). Peran pemain: ${roleDef.name}.`,
+      text: `Pertandingan ${isMultiplayer ? `Multiplayer (Room ${roomCode})` : 'Solo Playtest'} dimulai (${playerCount} pemain).`,
     },
   ];
 
@@ -158,7 +289,9 @@ export function initMatch(options: InitMatchOptions): GameState {
     expansionEnabled,
     playerCount,
     players,
-    humanPlayerId: humanPlayer.id,
+    humanPlayerId,
+    isMultiplayer,
+    roomCode,
     hrdSidakUsed: false,
     selectedTargetId: null,
     selectedFraudSchemeId: null,
@@ -178,7 +311,6 @@ export function checkWinCondition(
   state: GameState,
   justEliminated?: Player | null
 ): WinnerInfo | null {
-  // 1. Konsultan Eksternal solo win if just voted out
   if (justEliminated && justEliminated.roleId === 'konsultan_eksternal') {
     return {
       faction: 'SOLO_KONSULTAN',
@@ -243,7 +375,6 @@ export function checkWinCondition(
 
   if (!baseWinner) return null;
 
-  // Check Petugas Pajak Independen solo steal at game end
   const independentTax = state.players.find((p) => p.roleId === 'petugas_pajak_independen');
   const dalang = state.players.find((p) => p.roleId === 'dalang_fraud');
   if (independentTax && dalang && state.independentTaxGuessId === dalang.id) {
@@ -258,49 +389,70 @@ export function checkWinCondition(
   return baseWinner;
 }
 
+/**
+ * Resolves Night for Solo mode (single human submission) by delegating to resolveNightMulti.
+ */
 export function resolveNight(
   state: GameState,
   humanSubmission: NightActionSubmission | null,
   rng: RngFn = Math.random
 ): GameState {
+  const submissions: Record<string, NightActionSubmission> = {};
+  if (humanSubmission) {
+    submissions[humanSubmission.actorId] = humanSubmission;
+  }
+  return resolveNightMulti(state, submissions, rng);
+}
+
+/**
+ * Resolves Night for both Solo and Multiplayer (multiple human submissions + Smart Bot AI).
+ */
+export function resolveNightMulti(
+  state: GameState,
+  humanSubmissionsByPlayerId: Record<string, NightActionSubmission>,
+  rng: RngFn = Math.random
+): GameState {
+  // Idempotency: a second call (double-click / duplicate event) must not re-deduct cash
+  // or append another memo once this night has already been resolved.
+  if (state.phase !== 'NIGHT') return state;
+  if (state.nightActionsHistory[state.day]) return state;
+
   const actions: NightActionSubmission[] = [];
 
   for (const player of state.players) {
     if (!player.isAlive) continue;
     if (player.isHuman) {
-      if (humanSubmission) {
-        actions.push(humanSubmission);
+      const sub = humanSubmissionsByPlayerId[player.id];
+      if (sub) {
+        actions.push(sub);
+      } else {
+        // Fallback if a human was AFK and Host forced continue
+        actions.push(generateBotNightAction(player, state, rng));
       }
     } else {
       actions.push(generateBotNightAction(player, state, rng));
     }
   }
 
-  // 1. Determine Fraud Scheme
   const dalangAction = actions.find((a) => a.fraudSchemeId);
   const schemeId: FraudSchemeId =
     dalangAction?.fraudSchemeId ?? chooseSyndicateFallbackScheme(state, rng);
   const scheme = FRAUD_SCHEMES[schemeId];
 
-  // 2. Kasir Utama Cut-Off protection
   const kasirAction = actions.find((a) => a.roleId === 'kasir_utama');
   const protectedTargetId = kasirAction?.targetId ?? null;
 
-  // 3. Pemalsu Tanda Tangan Stempel Palsu
   const pemalsuAction = actions.find((a) => a.roleId === 'pemalsu_ttd');
   const rawFramedTargetId = pemalsuAction?.targetId ?? null;
   const framingBlocked = Boolean(rawFramedTargetId && rawFramedTargetId === protectedTargetId);
   const effectiveFramedTargetId = framingBlocked ? null : rawFramedTargetId;
 
-  // 4. Makelar Faktur Bodong censor
   const makelarAction = actions.find((a) => a.roleId === 'makelar_faktur');
   const censoredTargetId = makelarAction?.targetId ?? null;
 
-  // 5. Petugas Pajak Independen candidate guess update
   const taxIndepAction = actions.find((a) => a.roleId === 'petugas_pajak_independen');
   const updatedTaxGuess = taxIndepAction?.targetId ?? state.independentTaxGuessId;
 
-  // 6. Cash deduction
   const actualLoss = scheme.cashLoss;
   const newCash = Math.max(0, state.cash - actualLoss);
 
@@ -315,7 +467,6 @@ export function resolveNight(
     divisionChain: scheme.divisionChain,
   };
 
-  // Update player flags
   const updatedPlayers = state.players.map((p) => ({
     ...p,
     votesReceived: 0,
@@ -326,7 +477,6 @@ export function resolveNight(
 
   const findPlayer = (id?: string | null) => updatedPlayers.find((p) => p.id === id);
 
-  // 7. Generate Private Reports & update Bot Suspicion
   const newReports: PrivateReport[] = [];
   const nextSuspicion: Record<string, Record<string, number>> = {};
   for (const [botId, map] of Object.entries(state.botSuspicion)) {
@@ -368,7 +518,6 @@ export function resolveNight(
           targetName: target.name,
         };
 
-        // Update bot suspicion if actor is a bot and not censored
         if (!actor.isHuman && !isCensored && nextSuspicion[actor.id]) {
           nextSuspicion[actor.id][target.id] =
             (nextSuspicion[actor.id][target.id] ?? 0) + (appearsGuilty ? 3.2 : -1.5);
@@ -445,7 +594,6 @@ export function resolveNight(
     }
   }
 
-  // Stream items for Morning
   const newStream: StreamItem[] = [...state.stream];
   newStream.push({
     id: `memo-day-${state.day}`,
@@ -459,19 +607,23 @@ export function resolveNight(
     timestamp: nowTime(),
   });
 
-  const humanReport = newReports.find((r) => r.recipientId === state.humanPlayerId);
-  if (humanReport) {
-    newStream.push({
-      id: `report-human-day-${state.day}`,
-      day: state.day,
-      phase: 'MORNING',
-      kind: 'PRIVATE_REPORT',
-      title: humanReport.title,
-      body: humanReport.body,
-      isPrivate: true,
-      isUrgent: humanReport.isSuspiciousResult,
-      timestamp: nowTime(),
-    });
+  // Add private reports tagged with recipientId for every human player
+  for (const hp of updatedPlayers.filter((p) => p.isHuman && p.isAlive)) {
+    const rep = newReports.find((r) => r.recipientId === hp.id);
+    if (rep) {
+      newStream.push({
+        id: `report-${hp.id}-day-${state.day}`,
+        day: state.day,
+        phase: 'MORNING',
+        kind: 'PRIVATE_REPORT',
+        recipientId: hp.id,
+        title: rep.title,
+        body: rep.body,
+        isPrivate: true,
+        isUrgent: rep.isSuspiciousResult,
+        timestamp: nowTime(),
+      });
+    }
   }
 
   const newLog: MatchLogEntry[] = [
@@ -522,10 +674,15 @@ export function resolveNight(
   return nextState;
 }
 
-export function applyHrdSidak(state: GameState, targetId: string): GameState {
-  const human = state.players.find((p) => p.id === state.humanPlayerId);
+export function applyHrdSidak(
+  state: GameState,
+  targetId: string,
+  actorId?: string
+): GameState {
+  const effectiveActorId = actorId ?? state.humanPlayerId;
+  const actor = state.players.find((p) => p.id === effectiveActorId);
   const target = state.players.find((p) => p.id === targetId && p.isAlive);
-  if (!human || !human.isAlive || human.roleId !== 'hrd_kepatuhan') return state;
+  if (!actor || !actor.isAlive || actor.roleId !== 'hrd_kepatuhan') return state;
   if (state.hrdSidakUsed || !target || state.phase !== 'DAY') return state;
 
   const appearsSuspicious =
@@ -566,18 +723,45 @@ export function applyHrdSidak(state: GameState, targetId: string): GameState {
       {
         day: state.day,
         phase: 'SIANG',
-        text: `HRD mengaktifkan Sidak Absensi ke ${target.name}: ${appearsSuspicious ? 'AKSES MENCURIGAKAN' : 'NORMAL'}.`,
+        text: `HRD (${actor.name}) mengaktifkan Sidak Absensi ke ${target.name}: ${
+          appearsSuspicious ? 'AKSES MENCURIGAKAN' : 'NORMAL'
+        }.`,
       },
     ],
   };
 }
 
+/**
+ * Resolves Vote for Solo mode (single human vote) by delegating to resolveVoteMulti.
+ */
 export function resolveVote(
   state: GameState,
   humanVote: string | 'ABSTAIN',
   humanAccusedHint?: string | null,
   rng: RngFn = Math.random
 ): GameState {
+  return resolveVoteMulti(
+    state,
+    { [state.humanPlayerId]: humanVote },
+    humanAccusedHint,
+    rng
+  );
+}
+
+/**
+ * Resolves Vote for both Solo and Multiplayer (multiple human votes + Smart Bot AI).
+ */
+export function resolveVoteMulti(
+  state: GameState,
+  humanVotesByPlayerId: Record<string, string | 'ABSTAIN'>,
+  humanAccusedHint?: string | null,
+  rng: RngFn = Math.random
+): GameState {
+  // Idempotency: a second call must not drop Audit Opinion again or re-fire a player
+  // once this day's vote has already been tallied.
+  if (state.phase !== 'VOTE') return state;
+  if (state.lastVoteTally && state.lastVoteTally.day === state.day) return state;
+
   const votesByVoter: Record<string, string | 'ABSTAIN'> = {};
   const counts: Record<string, number> = {};
   let abstainCount = 0;
@@ -585,7 +769,7 @@ export function resolveVote(
   for (const p of state.players) {
     if (!p.isAlive) continue;
     const vote = p.isHuman
-      ? humanVote
+      ? humanVotesByPlayerId[p.id] ?? 'ABSTAIN'
       : chooseBotVote(p, state, humanAccusedHint, rng);
 
     votesByVoter[p.id] = vote;
@@ -596,7 +780,6 @@ export function resolveVote(
     }
   }
 
-  // Determine top voted
   let maxVotes = 0;
   let topIds: string[] = [];
   for (const [targetId, count] of Object.entries(counts)) {
@@ -709,7 +892,6 @@ export function resolveVote(
     };
   }
 
-  // Advance to next Night
   const nextDay = state.day + 1;
   return {
     ...postVoteState,

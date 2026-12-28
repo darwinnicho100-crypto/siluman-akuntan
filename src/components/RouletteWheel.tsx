@@ -7,6 +7,7 @@ import { soundEngine } from '../utils/sound';
 interface RouletteWheelProps {
   roleIds: RoleId[];
   lockedRoleId: RoleId | null;
+  forcedRoleId?: RoleId | null; // Deterministic target role for Multiplayer
   onRoleLocked: (roleId: RoleId) => void;
   onAcceptAndEnter: () => void;
 }
@@ -27,6 +28,7 @@ const SLICE_COLORS = [
 export const RouletteWheel: React.FC<RouletteWheelProps> = ({
   roleIds,
   lockedRoleId,
+  forcedRoleId,
   onRoleLocked,
   onAcceptAndEnter,
 }) => {
@@ -48,7 +50,6 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
 
     ctx.clearRect(0, 0, size, size);
 
-    // Outer metallic ledger ring
     ctx.beginPath();
     ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2);
     ctx.fillStyle = '#151a22';
@@ -81,7 +82,6 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
       ctx.strokeStyle = isSelected ? '#f59e0b' : '#2d3a4f';
       ctx.stroke();
 
-      // Label
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(start + sliceAngle / 2);
@@ -92,7 +92,6 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
       ctx.restore();
     });
 
-    // Center hub
     ctx.beginPath();
     ctx.arc(cx, cy, 22, 0, Math.PI * 2);
     ctx.fillStyle = '#0e1116';
@@ -116,32 +115,32 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
     if (isSpinning || lockedRoleId) return;
     setIsSpinning(true);
 
-    const chosenIndex = Math.floor(Math.random() * roleIds.length);
+    const forcedIdx = forcedRoleId ? roleIds.indexOf(forcedRoleId) : -1;
+    const chosenIndex =
+      forcedIdx >= 0 ? forcedIdx : Math.floor(Math.random() * roleIds.length);
     const sliceAngle = (Math.PI * 2) / roleIds.length;
-    // Pointer sits at top (-PI / 2). Align chosen slice center to -PI / 2.
     const targetSliceCenter = chosenIndex * sliceAngle + sliceAngle / 2;
     const desiredFinalAngle = -Math.PI / 2 - targetSliceCenter;
     const extraSpins = Math.PI * 2 * (5 + Math.floor(Math.random() * 2));
     const startAngle = rotationRef.current;
-    // Normalize delta positive
     const normalizedDesired =
       ((desiredFinalAngle - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
     const totalDelta = extraSpins + normalizedDesired;
 
-    const duration = 3400;
+    const duration = 3200;
     const startTime = performance.now();
     let lastTickSlice = -1;
 
     const animate = (now: number) => {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / duration);
-      // Cubic ease-out
       const eased = 1 - Math.pow(1 - t, 3);
       const currentAngle = startAngle + totalDelta * eased;
       rotationRef.current = currentAngle;
       drawWheel(currentAngle);
 
-      const pointerAngle = ((-Math.PI / 2 - currentAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const pointerAngle =
+        ((-Math.PI / 2 - currentAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       const currentSlice = Math.floor(pointerAngle / sliceAngle);
       if (currentSlice !== lastTickSlice) {
         lastTickSlice = currentSlice;
@@ -163,17 +162,11 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="relative flex items-center justify-center">
-        {/* Top pointer */}
         <div
           className="absolute -top-1.5 left-1/2 -translate-x-1/2 z-10 w-0 h-0 border-l-[9px] border-l-transparent border-r-[9px] border-r-transparent border-t-[15px] border-t-amber-500 drop-shadow"
           aria-hidden="true"
         />
-        <canvas
-          ref={canvasRef}
-          width={240}
-          height={240}
-          className="rounded-full shadow-lg"
-        />
+        <canvas ref={canvasRef} width={240} height={240} className="rounded-full shadow-lg" />
       </div>
 
       {!lockedRoleId ? (
