@@ -34,6 +34,7 @@ import {
   GameState,
   NightActionSubmission,
   RoleId,
+  RuleMode,
   StreamItem,
 } from './types/game';
 import { soundEngine } from './utils/sound';
@@ -154,8 +155,8 @@ export function App() {
           day: curr.day,
           phase: 'VOTE',
           kind: 'SYSTEM',
-          title: `VOTING PHK • HARI ${curr.day}`,
-          body: 'Waktu debat habis. Tentukan PHK sekarang.',
+          title: `VOTING PECAT • HARI ${curr.day}`,
+          body: 'Waktu diskusi habis. Pilih 1 orang untuk dipecat.',
           timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
         },
       ],
@@ -370,6 +371,7 @@ export function App() {
   const handleStartSoloMatch = (opts: {
     humanName: string;
     humanRoleId: RoleId;
+    ruleMode: RuleMode;
     expansionEnabled: boolean;
     playerCount: number;
   }) => {
@@ -385,6 +387,7 @@ export function App() {
   };
 
   const handleStartMultiplayerMatch = (opts: {
+    ruleMode: RuleMode;
     expansionEnabled: boolean;
     playerCount: number;
   }) => {
@@ -405,6 +408,7 @@ export function App() {
       roomCode: activeRoomCode,
       participants: participants.map((p) => ({ id: p.id, name: p.name })),
       localPeerId,
+      ruleMode: opts.ruleMode,
       expansionEnabled: opts.expansionEnabled,
       playerCount: opts.playerCount,
     });
@@ -493,8 +497,8 @@ export function App() {
           day: gameState.day,
           phase: 'DAY',
           kind: 'SYSTEM',
-          title: `SIDANG DEBAT (${durationSec} DETIK) • HARI ${gameState.day}`,
-          body: 'Debat berjalan. Voting otomatis dibuka saat waktu habis.',
+          title: `DISKUSI (${durationSec} DETIK) • HARI ${gameState.day}`,
+          body: 'Cari siapa pelakunya. Voting otomatis dibuka saat waktu habis.',
           timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
         },
       ],
@@ -682,15 +686,18 @@ export function App() {
             />
 
             {mpRouletteLockedRole && (
-              <div className="animate-card-in p-3 rounded-lg bg-slate-950/85 border border-amber-500/80 flex items-center gap-3 text-left">
-                <RoleEmblem roleId={mpRouletteLockedRole} className="w-9 h-9 shrink-0" />
-                <div>
+              <div className="animate-card-in p-3 rounded-lg bg-slate-950/85 border border-amber-500/80 flex items-start gap-3 text-left">
+                <RoleEmblem roleId={mpRouletteLockedRole} className="w-9 h-9 shrink-0 mt-0.5" />
+                <div className="min-w-0">
                   <div className="font-heading text-sm font-bold text-slate-100">
                     {ROLES[mpRouletteLockedRole].name}
                   </div>
                   <div className="text-xs font-mono-ledger text-amber-400">
                     {ROLES[mpRouletteLockedRole].abilityName}
                   </div>
+                  <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
+                    {ROLES[mpRouletteLockedRole].summary}
+                  </p>
                 </div>
               </div>
             )}
@@ -702,16 +709,20 @@ export function App() {
             expansionEnabled={gameState.expansionEnabled}
             playerCount={gameState.playerCount}
             humanRoleId={localPlayer?.roleId ?? null}
+            deadRoleIds={gameState.players.filter((p) => !p.isAlive).map((p) => p.roleId)}
             mobileOpen={mobileCodexOpen}
             onCloseMobile={() => setMobileCodexOpen(false)}
           />
 
           <main className="relative z-10 flex-1 min-w-0 h-full flex flex-col overflow-hidden">
             <TopHudBar
+              ruleMode={gameState.ruleMode}
               day={gameState.day}
               maxDays={gameState.maxDays}
               phase={gameState.phase}
               opinion={gameState.opinion}
+              wrongFires={gameState.wrongFires}
+              maxWrongFires={gameState.maxWrongFires}
               cash={gameState.cash}
               muted={muted}
               daySecondsLeft={daySecondsLeft}
@@ -731,7 +742,7 @@ export function App() {
               onSelectTarget={handleSelectTarget}
             />
 
-            <StreamPanel items={gameState.stream} localPlayerId={gameState.humanPlayerId} />
+            <StreamPanel items={gameState.stream} localPlayerId={gameState.humanPlayerId} ruleMode={gameState.ruleMode} />
 
             <ActionDock
               state={gameState}

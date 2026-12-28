@@ -103,7 +103,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             )}
           </div>
           {!showRole && p.isAlive && (
-            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-950 border border-slate-700 flex items-center justify-center">
+            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center">
               <Lock className="w-2.5 h-2.5 text-slate-400" />
             </span>
           )}
@@ -130,11 +130,11 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
           </div>
         )}
 
-        {/* Animated DI-PHK Stamp */}
+        {/* Animated DIPECAT Stamp */}
         {!p.isAlive && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <span className="animate-stamp-slam audit-stamp text-[10px] sm:text-xs text-red-400 bg-[#0a0d12]/90 px-2 py-0.5 rounded-xs shadow-lg">
-              DI-PHK
+              DIPECAT
             </span>
           </div>
         )}
@@ -144,7 +144,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
 
   return (
     <section
-      aria-label="Grid Pegawai"
+      aria-label="Daftar Pemain"
       className="relative z-10 shrink-0 px-2.5 sm:px-4 pt-2.5 pb-2 border-b border-slate-800/80 bg-[#0c1017]/55 backdrop-blur-xs space-y-2"
     >
       <div className={`grid gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>

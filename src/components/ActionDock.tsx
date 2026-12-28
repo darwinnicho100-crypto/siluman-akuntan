@@ -54,11 +54,12 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   const role = ROLES[human.roleId];
   const selectedTarget = state.players.find((p) => p.id === state.selectedTargetId);
   const canControlPhase = !isMultiplayer || isHost;
+  const isPro = state.ruleMode === 'pro';
 
   if (!human.isAlive && state.phase !== 'GAME_OVER') {
     return (
       <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-3 flex items-center justify-between gap-2">
-        <span className="text-xs font-mono-ledger text-red-400">DI-PHK • Mode Penonton</span>
+        <span className="text-xs font-mono-ledger text-red-400">DIPECAT • Mode Penonton</span>
         {canControlPhase && state.phase === 'NIGHT' && (
           <button
             type="button"
@@ -74,7 +75,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
             onClick={onProceedToDay}
             className="px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-500 text-xs font-bold text-slate-950 cursor-pointer"
           >
-            Mulai Sidang
+            Mulai Diskusi
           </button>
         )}
         {canControlPhase && state.phase === 'VOTE' && (
@@ -97,7 +98,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           <div className="flex items-center gap-2 text-xs font-mono-ledger text-amber-300">
             <Clock className="w-4 h-4 animate-pulse" />
             <span>
-              Terkunci {phaseProgress ? `(${phaseProgress.submitted}/${phaseProgress.total})` : '...'}
+              Aksi terkirim {phaseProgress ? `(${phaseProgress.submitted}/${phaseProgress.total})` : '...'}
             </span>
           </div>
           {isHost && (
@@ -107,7 +108,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
               className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5 text-amber-400" />
-              <span>Paksa</span>
+              <span>Lanjut</span>
             </button>
           )}
         </footer>
@@ -115,6 +116,21 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     }
 
     if (role.choosesFraudScheme) {
+      if (!isPro) {
+        return (
+          <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-2.5">
+            <button
+              type="button"
+              onClick={onSubmitNightAction}
+              className="w-full py-2.5 rounded-md bg-red-700 hover:bg-red-600 text-white font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+            >
+              <Moon className="w-4 h-4" />
+              <span>BOBOL KAS (-Rp 250 Jt)</span>
+            </button>
+          </footer>
+        );
+      }
+
       return (
         <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-2.5 space-y-2">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
@@ -146,7 +162,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
             onClick={onSubmitNightAction}
             className="w-full py-2.5 rounded-md bg-red-700 hover:bg-red-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-heading font-bold text-xs tracking-wider cursor-pointer transition"
           >
-            {selectedFraudSchemeId ? 'EKSEKUSI FRAUD' : 'PILIH SKEMA FRAUD'}
+            {selectedFraudSchemeId ? 'BOBOL KAS SEKARANG' : 'PILIH SKEMA CURANG'}
           </button>
         </footer>
       );
@@ -164,7 +180,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           <span>
             {selectedTarget
               ? `${role.abilityName.toUpperCase()} → ${selectedTarget.name.replace(' (Bot)', '').toUpperCase()}`
-              : `TAP 1 PEGAWAI (${role.abilityName})`}
+              : `PILIH 1 ORANG (${role.abilityName})`}
           </span>
         </button>
       </footer>
@@ -175,7 +191,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     if (!canControlPhase) {
       return (
         <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-3 text-center text-xs font-mono-ledger text-amber-300">
-          Menunggu Host memulai sidang...
+          Menunggu Host memulai diskusi...
         </footer>
       );
     }
@@ -186,7 +202,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           onClick={onProceedToDay}
           className="w-full py-2.5 rounded-md bg-amber-600 hover:bg-amber-500 text-slate-950 font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
         >
-          <span>MULAI SIDANG DEBAT</span>
+          <span>MULAI DISKUSI</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </footer>
@@ -210,18 +226,24 @@ export const ActionDock: React.FC<ActionDockProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onSendChat(`Alibiku bersih. Fokus ke rantai ${chain}.`)}
+            onClick={() =>
+              onSendChat(
+                isPro
+                  ? `Aku bersih. Cek rantai ${chain}.`
+                  : 'Aku bersih, bukan koruptor!'
+              )
+            }
             className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-heading font-semibold text-emerald-300 cursor-pointer"
           >
-            Alibi Bersih
+            Aku Bersih
           </button>
           <button
             type="button"
             onClick={() =>
               onSendChat(
                 selectedTarget
-                  ? `Aku curiga ${selectedTarget.name.replace(' (Bot)', '')}! Mana alibimu?`
-                  : `Siapa yang janggal di rantai ${chain}?`
+                  ? `Aku curiga ${selectedTarget.name.replace(' (Bot)', '')}! Coba jelasin!`
+                  : 'Siapa yang mencurigakan hari ini?'
               )
             }
             className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-heading font-semibold text-red-300 cursor-pointer"
@@ -230,11 +252,11 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onSendChat('Waspada Stempel Palsu!')}
+            onClick={() => onSendChat('Hati-hati, bisa jadi ada yang kena fitnah!')}
             className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-heading font-semibold text-amber-300 flex items-center gap-1 cursor-pointer"
           >
             <ShieldAlert className="w-3 h-3" />
-            <span>Stempel Palsu</span>
+            <span>Awas Fitnah</span>
           </button>
 
           {human.roleId === 'hrd_kepatuhan' && !state.hrdSidakUsed && (
@@ -245,7 +267,11 @@ export const ActionDock: React.FC<ActionDockProps> = ({
               className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-[11px] font-heading font-bold flex items-center gap-1 cursor-pointer"
             >
               <Eye className="w-3 h-3" />
-              <span>{selectedTarget ? `Sidak ${selectedTarget.name.replace(' (Bot)', '')}` : 'Sidak (1x)'}</span>
+              <span>
+                {selectedTarget
+                  ? `Cek Absen ${selectedTarget.name.replace(' (Bot)', '')}`
+                  : 'Cek Absen (1x)'}
+              </span>
             </button>
           )}
 
@@ -260,7 +286,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
             type="text"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
-            placeholder="Ketik pesan sidang..."
+            placeholder="Tulis pesan..."
             className="flex-1 px-3 py-2 rounded-md bg-slate-950/90 border border-slate-700/80 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
           />
           <button
@@ -311,8 +337,8 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           <UserX className="w-4 h-4" />
           <span>
             {selectedTarget
-              ? `PHK ${selectedTarget.name.replace(' (Bot)', '').toUpperCase()}`
-              : 'TAP TARGET PHK'}
+              ? `PECAT ${selectedTarget.name.replace(' (Bot)', '').toUpperCase()}`
+              : 'PILIH TARGET PECAT'}
           </span>
         </button>
         <button
@@ -320,7 +346,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           onClick={() => onSubmitVote(true)}
           className="py-2.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-heading font-bold text-xs sm:text-sm cursor-pointer transition"
         >
-          ABSTAIN
+          LEWATI
         </button>
       </div>
     </footer>

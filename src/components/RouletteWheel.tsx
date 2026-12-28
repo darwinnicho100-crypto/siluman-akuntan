@@ -177,13 +177,13 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
           className="w-full max-w-xs px-4 py-2.5 rounded bg-amber-600 hover:bg-amber-500 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition cursor-pointer"
         >
           <RotateCw className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
-          {isSpinning ? 'MEMUTAR RODA PERAN...' : 'PUTAR RODA PERAN (1x)'}
+          {isSpinning ? 'MENGACAK PERAN...' : 'ACAK PERAN'}
         </button>
       ) : (
         <div className="w-full max-w-xs flex flex-col gap-2">
           <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono-ledger text-amber-400 bg-amber-950/40 border border-amber-800/60 rounded py-1 px-2">
             <Lock className="w-3.5 h-3.5" />
-            <span>LOCKED — 1x PER MATCH</span>
+            <span>PERAN TERKUNCI</span>
           </div>
           <button
             type="button"
@@ -193,7 +193,7 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
             }}
             className="w-full px-4 py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition cursor-pointer"
           >
-            <span>TERIMA IDENTITAS &amp; MASUK SIDANG</span>
+            <span>MULAI MAIN</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>

@@ -1,5 +1,7 @@
 export type Faction = 'PUTIH' | 'HITAM' | 'NETRAL';
 
+export type RuleMode = 'basic' | 'pro';
+
 export type DivisionName = 'Audit' | 'Kasir' | 'Pajak' | 'Gudang' | 'HRD' | 'Sindikat' | 'Eksternal';
 
 export type RoleId =
@@ -21,7 +23,7 @@ export type FraudSchemeId =
   | 'hapus_aset'
   | 'bon_bodong';
 
-/** Standar Audit SA 700 / SA 705: WTP -> WDP -> TW (Tidak Wajar) -> TMP (Tidak Menyatakan Pendapat / Disclaimer) */
+/** Standar Audit SA 700 / SA 705 (dipakai di Mode Pro): WTP -> WDP -> TW -> TMP */
 export type AuditOpinion = 'WTP' | 'WDP' | 'TW' | 'TMP';
 
 export type GamePhase = 'LOBBY' | 'NIGHT' | 'MORNING' | 'DAY' | 'VOTE' | 'GAME_OVER';
@@ -49,7 +51,7 @@ export interface FraudScheme {
   englishName: string;
   cashLoss: number; // in Juta Rupiah
   expensePost: string;
-  bankAccountDetail: string; // Exclusive morning intel for Kasir Utama
+  bankAccountDetail: string; // Exclusive morning intel for Kasir in Mode Pro
   divisionChain: [string, string, string];
   headline: string;
   evidenceSnippet: string;
@@ -90,6 +92,7 @@ export interface MorningMemo {
   framedLeadPlayerName?: string | null;
   cutoffSavedNote?: string;
   divisionChain: [string, string, string];
+  simpleSummary?: string;
 }
 
 export interface PrivateReport {
@@ -139,6 +142,7 @@ export interface VoteTally {
   isQuorumFailed?: boolean;
   opinionDropped: boolean;
   newOpinion: AuditOpinion;
+  wrongFiresAfterVote: number;
 }
 
 export interface MatchLogEntry {
@@ -156,10 +160,13 @@ export interface WinnerInfo {
 
 export interface GameState {
   phase: GamePhase;
+  ruleMode: RuleMode;
   day: number;
   maxDays: number;
   cash: number;
   opinion: AuditOpinion;
+  wrongFires: number;
+  maxWrongFires: number;
   expansionEnabled: boolean;
   playerCount: number;
   players: Player[];

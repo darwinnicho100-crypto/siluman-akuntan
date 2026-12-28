@@ -58,7 +58,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           <div className="flex items-center gap-2 mb-1">
             <Trophy className="w-5 h-5 text-amber-400" />
             <span className="text-xs font-mono-ledger font-bold text-amber-300">
-              {humanWon ? 'KAMU MENANG!' : 'PERTANDINGAN SELESAI'}
+              {humanWon ? 'KAMU MENANG!' : 'GAME SELESAI'}
             </span>
           </div>
           <h2 className="text-base sm:text-lg font-extrabold text-slate-100">
@@ -70,9 +70,15 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-amber-300">
               Sisa Kas: Rp {state.cash.toLocaleString('id-ID')} Jt
             </span>
-            <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-slate-200">
-              Opini Akhir: {state.opinion}
-            </span>
+            {state.ruleMode === 'pro' ? (
+              <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-slate-200">
+                Opini Akhir: {state.opinion}
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-slate-200">
+                Salah Pecat: {state.wrongFires}/{state.maxWrongFires}
+              </span>
+            )}
             <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-slate-300">
               Hari ke-{state.day}
             </span>
@@ -81,7 +87,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
         <div className="flex-1 overflow-y-auto ledger-scroll p-4 space-y-2">
           <div className="text-[11px] font-mono-ledger text-slate-400 uppercase mb-1">
-            Pengungkapan Identitas Seluruh Kursi
+            Peran Semua Pemain
           </div>
           {state.players.map((p) => {
             const role = ROLES[p.roleId];
@@ -94,7 +100,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-mono-ledger text-slate-500">#{p.seat}</span>
                   <span className="font-semibold text-slate-100 truncate">
-                    {p.name}
+                    {p.name.replace(' (Bot)', '')}
                     {isMe && <span className="text-amber-400 ml-1">(Kamu)</span>}
                   </span>
                 </div>
@@ -113,11 +119,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                   <span
                     className={`text-[10px] font-mono-ledger px-1.5 py-0.5 rounded ${
                       p.isAlive
-                        ? 'bg-slate-800 text-slate-300'
+                        ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/70'
                         : 'bg-red-950/70 text-red-300 border border-red-800/70'
                     }`}
                   >
-                    {p.isAlive ? 'AKTIF' : `DI-PHK H${p.firedOnDay}`}
+                    {p.isAlive ? 'AKTIF' : `DIPECAT H${p.firedOnDay}`}
                   </span>
                 </div>
               </div>
@@ -134,12 +140,12 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             {copied ? (
               <>
                 <Check className="w-4 h-4 text-emerald-400" />
-                <span>LOG SIDANG DISALIN!</span>
+                <span>CATATAN DISALIN!</span>
               </>
             ) : (
               <>
                 <ClipboardCopy className="w-4 h-4 text-amber-400" />
-                <span>📋 SALIN LOG SIDANG</span>
+                <span>SALIN CATATAN GAME</span>
               </>
             )}
           </button>
@@ -154,11 +160,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
               className="py-2.5 px-3 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>{isMultiplayer ? 'MAIN LAGI DI ROOM INI' : 'MAIN LAGI (KEMBALI KE LOBI)'}</span>
+              <span>{isMultiplayer ? 'MAIN LAGI DI ROOM INI' : 'MAIN LAGI'}</span>
             </button>
           ) : (
             <div className="py-2.5 px-3 rounded bg-[#161c26] border border-[#263042] text-slate-400 font-mono-ledger text-[11px] flex items-center justify-center">
-              Menunggu Host memulai ulang room...
+              Menunggu Host mulai ulang...
             </div>
           )}
         </div>

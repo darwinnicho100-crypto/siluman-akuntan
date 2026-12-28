@@ -1,14 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, FileText, Gavel, Lock, ShieldCheck } from 'lucide-react';
-import { StreamItem } from '../types/game';
+import { RuleMode, StreamItem } from '../types/game';
 
 interface StreamPanelProps {
   items: StreamItem[];
   localPlayerId: string;
+  ruleMode: RuleMode;
 }
 
-export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId }) => {
+export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId, ruleMode }) => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const isPro = ruleMode === 'pro';
 
   const visibleItems = items.filter(
     (item) => !item.isPrivate || !item.recipientId || item.recipientId === localPlayerId
@@ -20,7 +22,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId }
 
   return (
     <section
-      aria-label="Aliran Sidang"
+      aria-label="Pesan & Kejadian"
       className="relative z-10 flex-1 min-h-0 overflow-y-auto ledger-scroll px-3 sm:px-4 py-2.5 space-y-2"
     >
       {visibleItems.map((item) => {
@@ -34,36 +36,42 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId }
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-amber-400 font-heading text-xs font-bold">
                   <FileText className="w-4 h-4" />
-                  <span>{memo.scheme.name}</span>
+                  <span>{isPro ? memo.scheme.name : `Kabar Pagi • Hari ${memo.day}`}</span>
                 </div>
                 <span className="font-mono-ledger text-xs font-bold text-red-300 bg-red-950/80 border border-red-700/70 px-2 py-0.5 rounded">
                   -Rp {memo.actualLoss} Jt
                 </span>
               </div>
 
-              <p className="text-xs text-slate-200 leading-snug">{memo.scheme.headline}</p>
+              <p className="text-xs text-slate-200 leading-snug">
+                {isPro ? memo.scheme.headline : memo.simpleSummary ?? item.body}
+              </p>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {memo.divisionChain.map((div) => (
-                  <span
-                    key={div}
-                    className="text-[10px] font-mono-ledger font-bold px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60"
-                  >
-                    {div}
-                  </span>
-                ))}
-                {(memo.wasBlockedByCutoff || memo.dualControlHalved) && (
-                  <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-mono-ledger text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 rounded px-2 py-0.5">
-                    <ShieldCheck className="w-3 h-3" />
-                    {memo.dualControlHalved ? 'Dual Control (-50%)' : 'Dual Control Aktif'}
-                  </span>
-                )}
-              </div>
+              {isPro && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {memo.divisionChain.map((div) => (
+                    <span
+                      key={div}
+                      className="text-[10px] font-mono-ledger font-bold px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-700/60"
+                    >
+                      {div}
+                    </span>
+                  ))}
+                  {(memo.wasBlockedByCutoff || memo.dualControlHalved) && (
+                    <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-mono-ledger text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 rounded px-2 py-0.5">
+                      <ShieldCheck className="w-3 h-3" />
+                      {memo.dualControlHalved ? 'Kasir Tahan 50%' : 'Kasir Gagalkan Fitnah'}
+                    </span>
+                  )}
+                </div>
+              )}
+
               {memo.framedLeadPlayerName && (
                 <div className="flex items-center gap-1.5 text-[11px] text-amber-200 bg-amber-950/50 border border-amber-700/60 rounded px-2 py-1">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span>
-                    Jejak paraf mencurigakan mengarah ke <strong>{memo.framedLeadPlayerName.replace(' (Bot)', '')}</strong>
+                    Ada bekas tanda tangan mencurigakan atas nama{' '}
+                    <strong>{memo.framedLeadPlayerName.replace(' (Bot)', '')}</strong>.
                   </span>
                 </div>
               )}
@@ -98,7 +106,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId }
             >
               <div className="flex items-center gap-1.5 text-xs font-mono-ledger font-bold text-amber-300">
                 <AlertTriangle className="w-4 h-4" />
-                <span>SIDAK ABSENSI HRD</span>
+                <span>{item.title ?? 'CEK ABSEN HRD'}</span>
               </div>
               <p className="text-xs text-amber-100 leading-snug">{item.body}</p>
             </article>
@@ -117,7 +125,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId }
             >
               <div className="flex items-center gap-1.5 text-xs font-display font-bold tracking-wide text-slate-100">
                 <Gavel className="w-3.5 h-3.5 text-amber-400" />
-                <span>PUTUSAN HARI {item.day}</span>
+                <span>HASIL VOTING • HARI {item.day}</span>
               </div>
               <p className="text-xs text-slate-200 leading-snug">{item.body}</p>
             </article>

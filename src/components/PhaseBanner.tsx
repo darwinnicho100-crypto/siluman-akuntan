@@ -17,28 +17,28 @@ export const PhaseBanner: React.FC<PhaseBannerProps> = ({ phase, day, visible })
   > = {
     NIGHT: {
       title: `MALAM • HARI ${day}`,
-      sub: 'JAM POSTING GELAP',
+      sub: 'Pilih aksimu diam-diam',
       icon: <Moon className="w-8 h-8 text-indigo-300" />,
       border: 'border-indigo-500/70 bg-[#0b1022]/92',
       glow: 'text-indigo-200',
     },
     MORNING: {
-      title: `MEMO AUDIT • HARI ${day}`,
-      sub: 'KEBOCORAN TERDETEKSI',
+      title: `KABAR PAGI • HARI ${day}`,
+      sub: 'Lihat kejadian semalam',
       icon: <Sunrise className="w-8 h-8 text-amber-400" />,
       border: 'border-amber-500/70 bg-[#1c140b]/92',
       glow: 'text-amber-300',
     },
     DAY: {
-      title: `SIDANG DEBAT • HARI ${day}`,
-      sub: 'HITUNG MUNDUR DIMULAI',
+      title: `DISKUSI • HARI ${day}`,
+      sub: 'Cari siapa pelakunya',
       icon: <Sun className="w-8 h-8 text-amber-300" />,
       border: 'border-amber-500/60 bg-[#121822]/92',
       glow: 'text-amber-200',
     },
     VOTE: {
-      title: `KOMITE AUDIT • HARI ${day}`,
-      sub: 'TENTUKAN PHK SEKARANG',
+      title: `VOTING PECAT • HARI ${day}`,
+      sub: 'Pilih 1 orang untuk dipecat',
       icon: <Gavel className="w-8 h-8 text-red-400" />,
       border: 'border-red-500/80 bg-[#1e0b0e]/92',
       glow: 'text-red-300',
@@ -56,7 +56,7 @@ export const PhaseBanner: React.FC<PhaseBannerProps> = ({ phase, day, visible })
         <div className={`font-display text-xl sm:text-2xl font-extrabold tracking-widest ${c.glow}`}>
           {c.title}
         </div>
-        <div className="font-mono-ledger text-[11px] tracking-[0.22em] text-slate-300 uppercase">
+        <div className="font-heading text-xs tracking-wide text-slate-300">
           {c.sub}
         </div>
       </div>

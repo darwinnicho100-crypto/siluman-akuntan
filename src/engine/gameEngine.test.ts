@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GameState } from '../types/game';
 import { FRAUD_SCHEMES } from '../data/fraudSchemes';
 import { ROLES } from '../data/roles';
 import { personalizeGameState } from '../services/multiplayer';
@@ -78,7 +79,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     expect(morning.currentMemo?.actualLoss).toBe(expectedHalved);
     expect(morning.cash).toBe(1000 - expectedHalved);
     const kasirReport = morning.privateReports.find((r) => r.recipientId === state.humanPlayerId);
-    expect(kasirReport?.body).toContain('DUAL CONTROL MEMBLOKIR 50% DANA');
+    expect(kasirReport?.body).toContain('menahan setengah uang');
   });
 
   it('blocks Stempel Palsu (and leaves no false Memo lead) when Kasir Dual Control protects the framed victim', () => {
@@ -172,7 +173,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     const kasirMsg = msgs.find((m) => m.senderId === kasir.id);
     if (kasirMsg) {
       expect(kasirMsg.body).not.toContain('Pengecekan malamku');
-      expect(kasirMsg.body).toContain('Dual Control');
+      expect(kasirMsg.body.toLowerCase()).toContain('jaga');
     }
   });
 
@@ -351,5 +352,113 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     const friendView = personalizeGameState(state, 'peer-friend');
     const friendPlayer = state.players.find((p) => p.peerId === 'peer-friend')!;
     expect(friendView.humanPlayerId).toBe(friendPlayer.id);
+  });
+});
+
+describe('Siluman Akuntan — Mode Dasar (Default) vs Mode Pro', () => {
+  it('defaults to Mode Dasar (ruleMode: basic) with wrongFires = 0 and maxWrongFires = 3', () => {
+    const state = initMatch({ humanRoleId: 'auditor_internal', rng: () => 0.4 });
+    expect(state.ruleMode).toBe('basic');
+    expect(state.wrongFires).toBe(0);
+    expect(state.maxWrongFires).toBe(3);
+    expect(state.cash).toBe(1000);
+  });
+
+  it('produces simplified everyday Indonesian morning report & private reports in Mode Dasar', () => {
+    const state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'basic', rng: () => 0.3 });
+    const target = state.players.find((p) => p.id !== state.humanPlayerId)!;
+    const morning = resolveNight(
+      state,
+      { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: target.id },
+      () => 0.3
+    );
+
+    expect(morning.currentMemo?.simpleSummary).toContain('Rp');
+    const auditorRep = morning.privateReports.find((r) => r.recipientId === state.humanPlayerId);
+    expect(auditorRep).toBeDefined();
+    expect(auditorRep?.body).not.toContain('Rantai 3 Divisi');
+    expect(auditorRep?.body).not.toContain('Vouching');
+    expect(auditorRep?.body).not.toContain('TERINDIKASI PENYIMPANGAN');
+  });
+
+  it('triggers Tim Hitam win after 3 wrong fires in Mode Dasar while keeping ties & abstain safe', () => {
+    let state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'basic', rng: () => 0.5 });
+    const whites = state.players.filter(
+      (p) => p.id !== state.humanPlayerId && ROLES[p.roleId].faction === 'PUTIH'
+    );
+
+    // First: tie vote must NOT increment wrongFires
+    const tieVoteState: GameState = { ...state, phase: 'VOTE', day: 1 };
+    const tieVotes: Record<string, string | 'ABSTAIN'> = {};
+    const alive = tieVoteState.players.filter((p) => p.isAlive);
+    tieVotes[alive[0].id] = whites[0].id;
+    tieVotes[alive[1].id] = whites[1].id;
+    for (let i = 2; i < alive.length; i++) tieVotes[alive[i].id] = 'ABSTAIN';
+    const tieResult = resolveVoteMulti(
+      { ...tieVoteState, players: tieVoteState.players.map((p) => ({ ...p, isHuman: true })) },
+      tieVotes
+    );
+    expect(tieResult.lastVoteTally?.eliminatedPlayerId).toBeNull();
+    expect(tieResult.wrongFires).toBe(0);
+
+    // Second: 3rd wrong fire collapses company in Mode Dasar
+    const almostCollapsed: GameState = {
+      ...state,
+      phase: 'VOTE',
+      day: 3,
+      wrongFires: 2,
+      opinion: 'TW',
+      players: state.players.map((p) => ({ ...p, isHuman: true })),
+    };
+    const allVotes: Record<string, string | 'ABSTAIN'> = {};
+    for (const p of almostCollapsed.players) {
+      allVotes[p.id] = whites[0].id;
+    }
+    const afterThirdWrongFire = resolveVoteMulti(almostCollapsed, allVotes);
+    expect(afterThirdWrongFire.wrongFires).toBe(3);
+    expect(afterThirdWrongFire.phase).toBe('GAME_OVER');
+    expect(afterThirdWrongFire.winner?.faction).toBe('HITAM');
+    expect(afterThirdWrongFire.winner?.title).toContain('SALAH PECAT 3x');
+  });
+
+  it('retains full SA 705 opinion & 3-Division Chain info in Mode Pro', () => {
+    const state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'pro', rng: () => 0.3 });
+    expect(state.ruleMode).toBe('pro');
+    const target = state.players.find((p) => p.id !== state.humanPlayerId)!;
+    const morning = resolveNight(
+      state,
+      { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: target.id },
+      () => 0.3
+    );
+
+    const auditorRep = morning.privateReports.find((r) => r.recipientId === state.humanPlayerId);
+    expect(auditorRep?.body).toContain('Rantai 3 Divisi');
+
+    const kasir = morning.players.find((p) => p.roleId === 'kasir_utama')!;
+    const kasirRep = morning.privateReports.find((r) => r.recipientId === kasir.id);
+    expect(kasirRep?.body).toContain('Info rekening:');
+  });
+
+  it('syncs ruleMode cleanly in Multiplayer initMultiplayerMatch', () => {
+    const basicMp = initMultiplayerMatch({
+      roomCode: 'TEST01',
+      participants: [
+        { id: 'peer-1', name: 'Darwin' },
+        { id: 'peer-2', name: 'Budi' },
+      ],
+      localPeerId: 'peer-1',
+    });
+    expect(basicMp.ruleMode).toBe('basic');
+
+    const proMp = initMultiplayerMatch({
+      roomCode: 'TEST02',
+      participants: [
+        { id: 'peer-1', name: 'Darwin' },
+        { id: 'peer-2', name: 'Budi' },
+      ],
+      localPeerId: 'peer-1',
+      ruleMode: 'pro',
+    });
+    expect(proMp.ruleMode).toBe('pro');
   });
 });
