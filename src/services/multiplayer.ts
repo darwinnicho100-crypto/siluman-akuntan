@@ -15,6 +15,7 @@ export type MultiplayerEvent =
   | { type: 'NIGHT_PROGRESS'; submittedCount: number; totalRequired: number }
   | { type: 'CHAT_MSG'; item: StreamItem }
   | { type: 'HRD_SIDAK'; actorId: string; targetId: string }
+  | { type: 'READY_VOTE'; playerId: string }
   | { type: 'VOTE_SUBMIT'; playerId: string; vote: string | 'ABSTAIN' }
   | { type: 'VOTE_PROGRESS'; submittedCount: number; totalRequired: number }
   | { type: 'RETURN_TO_LOBBY' };

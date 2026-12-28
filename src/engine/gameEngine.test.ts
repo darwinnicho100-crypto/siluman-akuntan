@@ -13,6 +13,7 @@ import {
   resolveNightMulti,
   resolveVote,
   resolveVoteMulti,
+  toggleReadyToVote,
 } from './gameEngine';
 
 const fixedRng = () => 0.1;
@@ -475,5 +476,65 @@ describe('Kasir self-protection wording', () => {
     const m = msgs.find((x) => x.senderId === kasir.id)!;
     expect(m.body).not.toContain(kasir.name.replace(' (Bot)', ''));
     expect(m.body).toContain('diriku sendiri');
+  });
+});
+
+describe('Wolvesville UX — Siap Vote (>50% Majority) & Concise 1-Line Reports', () => {
+  it('advances immediately on Siap Vote in Solo (1 alive human)', () => {
+    const base = initMatch({ humanRoleId: 'auditor_internal', rng: () => 0.4 });
+    const dayState: GameState = { ...base, phase: 'DAY', readyToVoteIds: [] };
+    const res = toggleReadyToVote(dayState, dayState.humanPlayerId);
+    expect(res.state.readyToVoteIds).toEqual([dayState.humanPlayerId]);
+    expect(res.shouldAdvanceToVote).toBe(true);
+  });
+
+  it('requires strictly >50% of alive humans to advance on Siap Vote in Multiplayer (4 humans -> 3 needed)', () => {
+    const mp = initMultiplayerMatch({
+      roomCode: 'WOLF01',
+      participants: [
+        { id: 'p1', name: 'A' },
+        { id: 'p2', name: 'B' },
+        { id: 'p3', name: 'C' },
+        { id: 'p4', name: 'D' },
+      ],
+      localPeerId: 'p1',
+      rng: () => 0.4,
+    });
+    const humans = mp.players.filter((p) => p.isHuman);
+    let st: GameState = { ...mp, phase: 'DAY', readyToVoteIds: [] };
+
+    // 1/4 -> false
+    let r = toggleReadyToVote(st, humans[0].id);
+    expect(r.shouldAdvanceToVote).toBe(false);
+    st = r.state;
+
+    // Toggle off -> 0/4 -> false
+    r = toggleReadyToVote(st, humans[0].id);
+    expect(r.state.readyToVoteIds).toHaveLength(0);
+    st = r.state;
+
+    // 1/4, 2/4 -> false; 3/4 -> true
+    r = toggleReadyToVote(st, humans[0].id);
+    expect(r.shouldAdvanceToVote).toBe(false);
+    r = toggleReadyToVote(r.state, humans[1].id);
+    expect(r.shouldAdvanceToVote).toBe(false);
+    r = toggleReadyToVote(r.state, humans[2].id);
+    expect(r.shouldAdvanceToVote).toBe(true);
+    expect(r.state.readyToVoteIds).toHaveLength(3);
+  });
+
+  it('produces ultra-concise 1-line Morning News and #seat Private Check Results', () => {
+    const state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'basic', rng: () => 0.3 });
+    const target = state.players.find((p) => p.id !== state.humanPlayerId)!;
+    const morning = resolveNight(
+      state,
+      { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: target.id },
+      () => 0.3
+    );
+
+    expect(morning.currentMemo?.simpleSummary).toMatch(/Rp \d+ Jt/);
+    const rep = morning.privateReports.find((r) => r.recipientId === state.humanPlayerId);
+    expect(rep?.body).toContain(`#${target.seat}`);
+    expect(rep?.body).toMatch(/BERSIH ✓|MENCURIGAKAN !/);
   });
 });

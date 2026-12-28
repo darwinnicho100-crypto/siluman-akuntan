@@ -2,6 +2,8 @@ export type Faction = 'PUTIH' | 'HITAM' | 'NETRAL';
 
 export type RuleMode = 'basic' | 'pro';
 
+export type SuspectTag = 'none' | 'safe' | 'sus' | 'evil';
+
 export type DivisionName = 'Audit' | 'Kasir' | 'Pajak' | 'Gudang' | 'HRD' | 'Sindikat' | 'Eksternal';
 
 export type RoleId =
@@ -90,6 +92,7 @@ export interface MorningMemo {
   isEmergencySkim?: boolean;
   framedLeadPlayerId?: string | null;
   framedLeadPlayerName?: string | null;
+  framedLeadPlayerSeat?: number | null;
   cutoffSavedNote?: string;
   divisionChain: [string, string, string];
   simpleSummary?: string;
@@ -175,6 +178,7 @@ export interface GameState {
   roomCode?: string;
   hrdSidakUsed: boolean;
   dayCountdownEndAt?: number | null;
+  readyToVoteIds: string[];
   selectedTargetId: string | null;
   selectedFraudSchemeId: FraudSchemeId | null;
   currentMemo: MorningMemo | null;

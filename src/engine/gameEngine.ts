@@ -325,6 +325,7 @@ function buildInitialState(args: {
     isMultiplayer,
     roomCode,
     hrdSidakUsed: false,
+    readyToVoteIds: [],
     selectedTargetId: null,
     selectedFraudSchemeId: null,
     currentMemo: null,
@@ -528,14 +529,14 @@ export function resolveNightMulti(
     cutoffNotes.push('Kasir berhasil menggagalkan fitnah semalam!');
   }
 
-  let simpleSummary = `Semalam kas kantor dibobol Rp ${actualLoss} Jt.`;
+  let simpleSummary = `Kas berkurang Rp ${actualLoss} Jt semalam.`;
   if (dualControlHalved) {
-    simpleSummary = `Kasir berhasil menahan setengah uang yang mau digelapkan semalam! Kerugian cuma Rp ${actualLoss} Jt.`;
+    simpleSummary = `Kasir menahan setengah uang curian (-Rp ${actualLoss} Jt)!`;
   } else if (isEmergencySkim) {
-    simpleSummary = `Bos Koruptor sudah dipecat, jadi sisa koruptor cuma sempat ambil Rp ${actualLoss} Jt semalam.`;
+    simpleSummary = `Sisa koruptor cuma ambil Rp ${actualLoss} Jt semalam.`;
   }
   if (framingBlocked) {
-    simpleSummary += ' Fitnah semalam juga gagal karena dijaga Kasir.';
+    simpleSummary += ' Fitnah semalam gagal!';
   }
 
   const memo: MorningMemo = {
@@ -547,6 +548,7 @@ export function resolveNightMulti(
     isEmergencySkim,
     framedLeadPlayerId: framedVictim?.id ?? null,
     framedLeadPlayerName: framedVictim?.name ?? null,
+    framedLeadPlayerSeat: framedVictim?.seat ?? null,
     cutoffSavedNote: cutoffNotes.length > 0 ? cutoffNotes.join(' ') : undefined,
     divisionChain: scheme.divisionChain,
     simpleSummary,
@@ -577,25 +579,27 @@ export function resolveNightMulti(
 
     let report: PrivateReport | null = null;
 
+    const tLabel = target ? `#${target.seat} ${tName}` : '';
+
     if (act.roleId === 'auditor_internal' && target) {
       const tRole = ROLES[target.roleId];
       const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
       const inChain = tRole.divisionTag ? scheme.divisionChain.includes(tRole.divisionTag) : false;
       const chainSuffix = isPro
         ? inChain
-          ? ' Divisinya masuk Rantai 3 Divisi pagi ini.'
-          : ' Divisinya tidak masuk Rantai 3 Divisi pagi ini.'
+          ? ' • Masuk Rantai 3 Divisi'
+          : ' • Di luar Rantai 3 Divisi'
         : '';
 
       const rawBody = appearsGuilty
-        ? `Mencurigakan! Catatan ${tName} ada yang aneh (hati-hati bisa jadi kena fitnah).${chainSuffix}`
-        : `Bersih — catatan ${tName} aman.${chainSuffix}`;
+        ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)${chainSuffix}`
+        : `${tLabel}: BERSIH ✓${chainSuffix}`;
 
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Cek Catatan',
-        body: isCensored ? `Laporanmu semalam diacak! Hasil cek ${tName} tidak bisa dibaca.` : rawBody,
+        title: 'Cek Catatan',
+        body: isCensored ? `Laporanmu diacak! Hasil cek ${tLabel} gagal dibaca.` : rawBody,
         isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
         targetId: target.id,
@@ -605,14 +609,14 @@ export function resolveNightMulti(
       const tRole = ROLES[target.roleId];
       const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
       const rawBody = appearsGuilty
-        ? `Mencurigakan! Bukti pajak ${tName} ada transaksi aneh (hati-hati bisa jadi kena fitnah).`
-        : `Bersih — bukti pajak ${tName} aman.`;
+        ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)`
+        : `${tLabel}: BERSIH ✓`;
 
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Cek Pajak',
-        body: isCensored ? `Laporanmu semalam diacak! Hasil cek ${tName} tidak bisa dibaca.` : rawBody,
+        title: 'Cek Pajak',
+        body: isCensored ? `Laporanmu diacak! Hasil cek ${tLabel} gagal dibaca.` : rawBody,
         isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
         targetId: target.id,
@@ -622,14 +626,14 @@ export function resolveNightMulti(
       const tRole = ROLES[target.roleId];
       const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
       const rawBody = appearsGuilty
-        ? `Mencurigakan! Stok barang ${tName} ada selisih fiktif (hati-hati bisa jadi kena fitnah).`
-        : `Bersih — stok barang ${tName} cocok.`;
+        ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)`
+        : `${tLabel}: STOK COCOK ✓`;
 
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Cek Gudang',
-        body: isCensored ? `Laporanmu semalam diacak! Hasil cek ${tName} tidak bisa dibaca.` : rawBody,
+        title: 'Cek Gudang',
+        body: isCensored ? `Laporanmu diacak! Hasil cek ${tLabel} gagal dibaca.` : rawBody,
         isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
         targetId: target.id,
@@ -639,14 +643,14 @@ export function resolveNightMulti(
       const tRole = ROLES[target.roleId];
       const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
       const rawBody = appearsGuilty
-        ? `Mencurigakan! ${tName} tercatat aktif tengah malam (hati-hati bisa jadi kena fitnah).`
-        : `Aman — ${tName} tidak aktif semalam.`;
+        ? `${tLabel}: AKTIF MALAM ! (koruptor / kena fitnah)`
+        : `${tLabel}: OFFLINE (AMAN) ✓`;
 
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Cek Absen',
-        body: isCensored ? `Laporanmu semalam diacak! Hasil cek ${tName} tidak bisa dibaca.` : rawBody,
+        title: 'Cek Absen',
+        body: isCensored ? `Laporanmu diacak! Hasil cek ${tLabel} gagal dibaca.` : rawBody,
         isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
         targetId: target.id,
@@ -654,20 +658,22 @@ export function resolveNightMulti(
       };
     } else if (act.roleId === 'kasir_utama') {
       const isSelfGuard = target?.id === actor.id;
-      const targetName = isSelfGuard ? 'dirimu sendiri' : tName || 'kas kantor';
-      let guardStatus = `Kamu menjaga ${targetName} semalam. Aman, tidak ada fitnah.`;
+      const targetName = isSelfGuard ? 'dirimu sendiri' : tLabel || 'kas kantor';
+      let guardStatus = `Menjaga ${targetName}: Aman ✓`;
       if (dualControlHalved) {
-        guardStatus = `Tepat sasaran! Kamu menjaga ${targetName} dan menahan setengah uang yang mau digelapkan!`;
+        guardStatus = `${targetName}: BOS KORUPTOR! Berhasil menahan setengah uang curian!`;
       } else if (framingBlocked) {
-        guardStatus = isSelfGuard ? 'Berhasil! Fitnah ke dirimu semalam berhasil kamu gagalkan.' : `Berhasil! Fitnah ke ${targetName} semalam berhasil kamu gagalkan.`;
+        guardStatus = isSelfGuard
+          ? 'Dirimu aman ✓ Fitnah ke dirimu gagal!'
+          : `${targetName}: AMAN ✓ Fitnah ke dia gagal!`;
       }
-      const proBankNote = isPro ? ` Info rekening: ${scheme.bankAccountDetail} (-Rp ${actualLoss} Jt).` : '';
+      const proBankNote = isPro ? ` • Info rekening: ${scheme.bankAccountDetail} (-Rp ${actualLoss} Jt)` : '';
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Jaga Kas',
+        title: 'Jaga Kas',
         body: isCensored
-          ? 'Laporanmu semalam diacak! Catatan kas tidak bisa dibaca.'
+          ? 'Laporanmu diacak! Catatan kas gagal dibaca.'
           : `${guardStatus}${proBankNote}`,
         isDualControl: true,
         isSuspiciousResult: isCensored ? false : dualControlHalved,
@@ -685,57 +691,49 @@ export function resolveNightMulti(
       }
     } else if (act.roleId === 'dalang_fraud') {
       const framedPlayer = findPlayer(rawFramedTargetId);
-      const halvingNote = dualControlHalved
-        ? ' Kasir sempat menahan setengah uangnya!'
-        : '';
+      const halvingNote = dualControlHalved ? ' (ditahan 50% oleh Kasir)' : '';
       const frameNote = framedPlayer
         ? framingBlocked
-          ? ` Fitnah ke ${cleanName(framedPlayer.name)} gagal karena dijaga Kasir.`
-          : ` Fitnah ke ${cleanName(framedPlayer.name)} berhasil.`
+          ? ` • Fitnah #${framedPlayer.seat} gagal.`
+          : ` • Fitnah #${framedPlayer.seat} berhasil.`
         : '';
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Bobol Kas',
-        body: `Kas kantor berhasil dibobol Rp ${actualLoss} Jt semalam.${halvingNote}${frameNote}`,
+        title: 'Bobol Kas',
+        body: `Kas dibobol -Rp ${actualLoss} Jt${halvingNote}${frameNote}`,
       };
     } else if (act.roleId === 'pemalsu_ttd') {
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Fitnah',
+        title: 'Fitnah',
         body: target
           ? framingBlocked
-            ? `Fitnah ke ${tName} gagal karena dia dijaga Kasir.`
-            : `Fitnah ke ${tName} berhasil! Dia bakal kelihatan bersalah hari ini.${
-                isEmergencySkim ? ' Bos Koruptor sudah dipecat, jadi kas cuma berkurang Rp 100 Jt.' : ''
-              }`
-          : 'Tidak ada target fitnah semalam.',
+            ? `Fitnah ke ${tLabel} gagal (dijaga Kasir).`
+            : `Fitnah ke ${tLabel} berhasil!`
+          : 'Tidak ada target fitnah.',
       };
     } else if (act.roleId === 'makelar_faktur') {
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Hasil Acak Laporan',
-        body: target
-          ? `Laporan pagi milik ${tName} berhasil diacak!`
-          : 'Tidak ada laporan yang diacak semalam.',
+        title: 'Acak Laporan',
+        body: target ? `Laporan ${tLabel} berhasil diacak!` : 'Tidak ada target.',
       };
     } else if (act.roleId === 'konsultan_eksternal') {
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Catatan Konsultan Licik',
-        body: 'Pancing pemain lain supaya memecat kamu saat voting untuk menang solo.',
+        title: 'Konsultan Licik',
+        body: 'Pancing pemain lain memecat kamu saat voting.',
       };
     } else if (act.roleId === 'petugas_pajak_independen') {
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Catatan Detektif Pajak',
-        body: target
-          ? `Kamu menandai ${tName} sebagai Bos Koruptor.`
-          : 'Belum ada target yang kamu tandai.',
+        title: 'Detektif Pajak',
+        body: target ? `Tebakan Bos Koruptor: ${tLabel}.` : 'Belum ada tebakan.',
       };
     }
 
@@ -809,6 +807,7 @@ export function resolveNightMulti(
   const nextState: GameState = {
     ...state,
     phase: 'MORNING',
+    readyToVoteIds: [],
     cash: newCash,
     players: updatedPlayers,
     selectedTargetId: null,
@@ -1047,6 +1046,7 @@ export function resolveVoteMulti(
   const postVoteState: GameState = {
     ...state,
     phase: 'VOTE',
+    readyToVoteIds: [],
     opinion: newOpinion,
     wrongFires: newWrongFires,
     players: updatedPlayers,
@@ -1086,5 +1086,36 @@ export function resolveVoteMulti(
         timestamp: nowTime(),
       },
     ],
+  };
+}
+
+/**
+ * Toggle "Siap Vote" for an alive human player during DAY.
+ * Returns updated state and whether >50% of alive human players are ready to jump straight to VOTE.
+ */
+export function toggleReadyToVote(
+  state: GameState,
+  playerId: string
+): { state: GameState; shouldAdvanceToVote: boolean } {
+  if (state.phase !== 'DAY') {
+    return { state, shouldAdvanceToVote: false };
+  }
+  const actor = state.players.find((p) => p.id === playerId && p.isAlive && p.isHuman);
+  if (!actor) {
+    return { state, shouldAdvanceToVote: false };
+  }
+
+  const current = state.readyToVoteIds ?? [];
+  const nextReady = current.includes(playerId)
+    ? current.filter((id) => id !== playerId)
+    : [...current, playerId];
+
+  const aliveHumans = state.players.filter((p) => p.isAlive && p.isHuman);
+  const needed = Math.floor(aliveHumans.length / 2) + 1;
+  const shouldAdvanceToVote = nextReady.length >= needed;
+
+  return {
+    state: { ...state, readyToVoteIds: nextReady },
+    shouldAdvanceToVote,
   };
 }

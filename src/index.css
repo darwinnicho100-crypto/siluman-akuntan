@@ -28,7 +28,7 @@
 /* Layered Atmospheric Phase Backgrounds */
 .bg-stage {
   position: relative;
-  transition: background 0.7s ease;
+  transition: background 0.55s ease, color 0.35s ease;
 }
 
 .bg-stage::before {
@@ -37,20 +37,20 @@
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.22;
+  opacity: 0.16;
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+    linear-gradient(to right, rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.09) 1px, transparent 1px);
   background-size: 36px 36px;
 }
 
-.bg-stage::after {
+.bg-stage-dark::after {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(circle at 50% 45%, transparent 35%, rgba(5, 7, 11, 0.78) 100%);
+  background: radial-gradient(circle at 50% 45%, transparent 35%, rgba(5, 7, 11, 0.72) 100%);
 }
 
 .bg-phase-lobby {
@@ -58,34 +58,37 @@
     radial-gradient(ellipse 80% 55% at 50% 0%, rgba(217, 119, 6, 0.16), transparent 65%),
     radial-gradient(ellipse 60% 45% at 85% 95%, rgba(30, 58, 138, 0.16), transparent 60%),
     #0a0d12;
+  color: #eceff4;
 }
 
 .bg-phase-night {
   background:
-    radial-gradient(ellipse 75% 50% at 50% 0%, rgba(67, 56, 202, 0.22), transparent 65%),
-    radial-gradient(ellipse 60% 50% at 15% 100%, rgba(15, 23, 42, 0.5), transparent 65%),
-    #070a12;
+    radial-gradient(ellipse 75% 50% at 50% 0%, rgba(67, 56, 202, 0.24), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 15% 100%, rgba(15, 23, 42, 0.55), transparent 65%),
+    #0b0f17;
+  color: #eceff4;
 }
 
+/* Bright Daylight Themes (Wolvesville contrast) */
 .bg-phase-morning {
   background:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(217, 119, 6, 0.22), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 90% 90%, rgba(120, 53, 15, 0.18), transparent 60%),
-    #100e0b;
+    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
+    #f5f3ee;
+  color: #0f172a;
 }
 
 .bg-phase-day {
   background:
-    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(51, 65, 85, 0.28), transparent 65%),
-    radial-gradient(ellipse 60% 45% at 80% 95%, rgba(146, 64, 14, 0.14), transparent 60%),
-    #0c1017;
+    radial-gradient(ellipse 85% 50% at 50% 0%, rgba(186, 230, 253, 0.35), transparent 60%),
+    #eef2f6;
+  color: #0f172a;
 }
 
 .bg-phase-vote {
   background:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(185, 28, 28, 0.24), transparent 65%),
-    radial-gradient(ellipse 60% 45% at 20% 95%, rgba(127, 29, 29, 0.18), transparent 60%),
-    #11090c;
+    radial-gradient(ellipse 85% 50% at 50% 0%, rgba(254, 202, 202, 0.42), transparent 60%),
+    #f6eff0;
+  color: #0f172a;
 }
 
 /* Custom subtle ledger scrollbar */
@@ -112,11 +115,11 @@
   font-weight: 800;
 }
 
-/* GPU-accelerated 60fps Keyframe Animations */
+/* GPU-accelerated Keyframe Animations */
 @keyframes stampSlam {
   0% {
     opacity: 0;
-    transform: scale(2.4) rotate(-26deg);
+    transform: scale(2.3) rotate(-24deg);
   }
   65% {
     opacity: 1;
@@ -131,7 +134,7 @@
 @keyframes msgSlideIn {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(8px) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -142,7 +145,7 @@
 @keyframes cardEnter {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.96);
+    transform: translateY(6px) scale(0.97);
   }
   100% {
     opacity: 1;
@@ -169,12 +172,78 @@
   }
 }
 
+@keyframes sunSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-45vw) translateY(20px) scale(0.75) rotate(-18deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translateX(-10vw) translateY(-8px) scale(1.05) rotate(0deg);
+  }
+  78% {
+    opacity: 1;
+    transform: translateX(10vw) translateY(-8px) scale(1.05) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(48vw) translateY(16px) scale(0.8) rotate(28deg);
+  }
+}
+
+@keyframes cloudDrift {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+@keyframes speechPop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  88% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+
+@keyframes roleRevealIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes targetGlow {
   0%, 100% {
-    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.65), 0 0 16px rgba(245, 158, 11, 0.22);
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.7), 0 0 14px rgba(245, 158, 11, 0.25);
   }
   50% {
-    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.95), 0 0 24px rgba(245, 158, 11, 0.42);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.95), 0 0 20px rgba(245, 158, 11, 0.42);
   }
 }
 
@@ -184,7 +253,7 @@
   }
   30% {
     transform: scale(1.12);
-    color: #f87171;
+    color: #ef4444;
   }
   100% {
     transform: scale(1);
@@ -210,19 +279,35 @@
 }
 
 .animate-stamp-slam {
-  animation: stampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stampSlam 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-msg-in {
-  animation: msgSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: msgSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-card-in {
-  animation: cardEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cardEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-phase-banner {
   animation: phaseBannerPop 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sun-sweep {
+  animation: sunSweep 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-cloud-drift {
+  animation: cloudDrift 1.35s ease-in-out both;
+}
+
+.animate-speech-pop {
+  animation: speechPop 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-role-reveal {
+  animation: roleRevealIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-target-glow {

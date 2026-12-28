@@ -1,18 +1,64 @@
 import React from 'react';
 import { CheckCircle2, Lock } from 'lucide-react';
 import { ROLES } from '../data/roles';
-import { GamePhase, Player, RoleId } from '../types/game';
+import { GamePhase, Player, RoleId, SuspectTag } from '../types/game';
 import { soundEngine } from '../utils/sound';
 import { RoleEmblem } from './BrandIcons';
+
+export interface SpeechBubbleData {
+  id: string;
+  text: string;
+}
 
 interface PlayerGridProps {
   players: Player[];
   localPlayerId: string;
   humanRoleId: RoleId;
   phase: GamePhase;
+  isLight: boolean;
   selectedTargetId: string | null;
   lockedAction?: boolean;
+  activeBubbles: Record<string, SpeechBubbleData>;
+  suspectTags: Record<string, SuspectTag>;
   onSelectTarget: (playerId: string) => void;
+  onCycleSuspectTag: (playerId: string) => void;
+}
+
+function getTagDisplay(tag: SuspectTag, isLight: boolean) {
+  switch (tag) {
+    case 'safe':
+      return {
+        label: '✓',
+        title: 'Tandai: Aman (tap untuk ganti)',
+        cls: isLight
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
+          : 'bg-emerald-950/90 text-emerald-300 border-emerald-500/80',
+      };
+    case 'sus':
+      return {
+        label: '?',
+        title: 'Tandai: Curiga (tap untuk ganti)',
+        cls: isLight
+          ? 'bg-amber-100 text-amber-900 border-amber-400'
+          : 'bg-amber-950/90 text-amber-300 border-amber-500/80',
+      };
+    case 'evil':
+      return {
+        label: '!',
+        title: 'Tandai: Koruptor (tap untuk ganti)',
+        cls: isLight
+          ? 'bg-red-100 text-red-800 border-red-400'
+          : 'bg-red-950/90 text-red-300 border-red-500/80',
+      };
+    default:
+      return {
+        label: '·',
+        title: 'Catatan pribadi (tap untuk tandai)',
+        cls: isLight
+          ? 'bg-slate-100 text-slate-400 border-slate-300 hover:border-slate-400'
+          : 'bg-slate-800/80 text-slate-500 border-slate-700 hover:border-slate-500',
+      };
+  }
 }
 
 export const PlayerGrid: React.FC<PlayerGridProps> = ({
@@ -20,21 +66,26 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
   localPlayerId,
   humanRoleId,
   phase,
+  isLight,
   selectedTargetId,
   lockedAction = false,
+  activeBubbles,
+  suspectTags,
   onSelectTarget,
+  onCycleSuspectTag,
 }) => {
-  const humanFaction = ROLES[humanRoleId].faction;
+  const myRole = ROLES[humanRoleId];
+  const humanFaction = myRole.faction;
+  const me = players.find((p) => p.id === localPlayerId);
   const topCount = players.length <= 7 ? 4 : Math.ceil(players.length / 2);
   const topRow = players.slice(0, topCount);
   const bottomRow = players.slice(topCount);
 
   const canSelectPlayer = (p: Player): boolean => {
-    if (!p.isAlive || lockedAction) return false;
+    if (!p.isAlive || lockedAction || !me?.isAlive) return false;
     if (phase === 'MORNING' || phase === 'GAME_OVER') return false;
     const isMe = p.id === localPlayerId;
     if (phase === 'NIGHT') {
-      const myRole = ROLES[humanRoleId];
       if (!myRole.needsNightTarget) return false;
       if (humanRoleId !== 'kasir_utama' && isMe) return false;
       return true;
@@ -44,6 +95,20 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
     }
     return false;
   };
+
+  // Clear 0.5s phase affordance banner (Hodent GDC 2016)
+  let hintText: string | null = null;
+  if (me?.isAlive && !lockedAction) {
+    if (phase === 'NIGHT') {
+      hintText = myRole.needsNightTarget
+        ? myRole.nightPrompt
+        : 'Tekan tombol merah di bawah untuk bobol kas.';
+    } else if (phase === 'VOTE') {
+      hintText = 'Tap 1 pemain untuk dipecat, lalu tekan PECAT.';
+    } else if (phase === 'DAY') {
+      hintText = 'Tap pemain untuk mention #nomor • Tap ikon kanan atas untuk catatan pribadi.';
+    }
+  }
 
   const renderCard = (p: Player, idx: number) => {
     const isMe = p.id === localPlayerId;
@@ -56,73 +121,147 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
       phase === 'GAME_OVER' ||
       (humanFaction === 'HITAM' && pRole.faction === 'HITAM');
 
+    const bubble = activeBubbles[p.id];
+    const tag = suspectTags[p.id] ?? 'none';
+    const tagInfo = getTagDisplay(tag, isLight);
+    const showTagButton = p.isAlive && !isMe && phase !== 'GAME_OVER';
+
+    const cardSurface = !p.isAlive
+      ? isLight
+        ? 'bg-slate-200/80 border-slate-300 opacity-75 cursor-default'
+        : 'bg-slate-950/75 border-slate-800/70 opacity-60 cursor-default'
+      : isSelected
+      ? isLight
+        ? 'bg-amber-50 border-amber-500 animate-target-glow -translate-y-0.5 cursor-pointer shadow-md'
+        : 'bg-amber-950/45 border-amber-400 animate-target-glow -translate-y-0.5 cursor-pointer'
+      : selectable
+      ? isLight
+        ? 'bg-white border-slate-300/90 hover:border-amber-500 hover:bg-amber-50/40 hover:-translate-y-0.5 cursor-pointer shadow-xs'
+        : 'bg-[#131a26] border-slate-700/80 hover:border-amber-500/70 hover:bg-slate-800/80 hover:-translate-y-0.5 cursor-pointer'
+      : isLight
+      ? 'bg-white/85 border-slate-200 cursor-default'
+      : 'bg-slate-900/65 border-slate-800/70 cursor-default';
+
     return (
-      <button
+      <div
         key={p.id}
-        type="button"
-        disabled={!selectable}
-        style={{ animationDelay: `${idx * 35}ms` }}
+        role="button"
+        tabIndex={selectable ? 0 : -1}
+        aria-disabled={!selectable}
+        style={{ animationDelay: `${idx * 30}ms` }}
         onClick={() => {
           if (!selectable) return;
           soundEngine.playClick();
           onSelectTarget(p.id);
         }}
-        className={`animate-card-in relative rounded-lg border p-2 flex flex-col items-center text-center transition-all duration-200 select-none backdrop-blur-xs ${
-          !p.isAlive
-            ? 'bg-slate-950/75 border-slate-800/70 opacity-60 cursor-default'
-            : isSelected
-            ? 'bg-amber-950/45 border-amber-400 animate-target-glow -translate-y-0.5 cursor-pointer'
-            : selectable
-            ? 'bg-slate-900/75 border-slate-700/70 hover:border-amber-500/60 hover:bg-slate-800/80 hover:-translate-y-0.5 cursor-pointer'
-            : 'bg-slate-900/65 border-slate-800/70 cursor-default'
-        }`}
+        onKeyDown={(e) => {
+          if (selectable && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            soundEngine.playClick();
+            onSelectTarget(p.id);
+          }
+        }}
+        className={`animate-card-in relative rounded-lg border p-1.5 sm:p-2 flex flex-col items-center text-center transition-all duration-200 select-none ${cardSurface}`}
       >
-        {/* Top corner seat + vote/selected badge */}
-        <div className="w-full flex items-center justify-between text-[10px] font-mono-ledger mb-1">
-          <span className="text-slate-500">#{p.seat}</span>
-          {p.votesReceived > 0 && (
-            <span className="px-1.5 rounded bg-red-900/90 text-red-100 border border-red-500/70 font-bold">
-              {p.votesReceived}
-            </span>
-          )}
-          {isSelected && p.isAlive && (
-            <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-          )}
+        {/* Live Auto-Fading Speech Bubble (Wolvesville style) */}
+        {bubble && p.isAlive && (
+          <div
+            key={bubble.id}
+            className="animate-speech-pop pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-30 w-max max-w-[145px] sm:max-w-[175px]"
+          >
+            <div className="px-2 py-1 rounded-lg bg-white text-slate-900 border border-slate-300 shadow-lg text-[10px] leading-tight font-medium text-left break-words">
+              {bubble.text.length > 44 ? `${bubble.text.slice(0, 42)}…` : bubble.text}
+            </div>
+            <div className="w-2 h-2 bg-white border-r border-b border-slate-300 rotate-45 mx-auto -mt-1" />
+          </div>
+        )}
+
+        {/* Top row: BIG seat number + right badges (Vote count / Selected / Suspect Tag) */}
+        <div className="w-full flex items-center justify-between gap-1 mb-0.5">
+          <span
+            className={`px-1.5 py-0.2 rounded font-mono-ledger text-[11px] font-black leading-tight ${
+              isLight
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-800 text-amber-300 border border-slate-700'
+            }`}
+          >
+            #{p.seat}
+          </span>
+
+          <div className="flex items-center gap-1">
+            {p.votesReceived > 0 && (
+              <span className="px-1.5 rounded bg-red-600 text-white font-mono-ledger text-[10px] font-black shadow-xs">
+                {p.votesReceived}
+              </span>
+            )}
+            {isSelected && p.isAlive && (
+              <CheckCircle2 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            )}
+            {showTagButton && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playClick();
+                  onCycleSuspectTag(p.id);
+                }}
+                title={tagInfo.title}
+                aria-label={tagInfo.title}
+                className={`w-4.5 h-4.5 rounded border text-[10px] font-mono-ledger font-black flex items-center justify-center cursor-pointer transition ${tagInfo.cls}`}
+              >
+                {tagInfo.label}
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Avatar or Role Emblem */}
-        <div className="relative mb-1">
+        {/* Avatar */}
+        <div className="relative mb-0.5">
           <div
-            className="w-10 h-10 rounded-full flex items-center justify-center font-mono-ledger font-bold text-xs text-white border border-white/15 shadow-inner"
-            style={{ backgroundColor: p.isAlive ? p.avatarColor : '#1e293b' }}
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-mono-ledger font-bold text-xs text-white border border-black/15 shadow-inner"
+            style={{ backgroundColor: p.isAlive ? p.avatarColor : '#475569' }}
           >
             {showRole ? (
-              <RoleEmblem roleId={p.roleId} className="w-6 h-6" />
+              <RoleEmblem roleId={p.roleId} className="w-5.5 h-5.5 sm:w-6 sm:h-6" />
             ) : (
               <span>{p.initials}</span>
             )}
           </div>
           {!showRole && p.isAlive && (
-            <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center">
-              <Lock className="w-2.5 h-2.5 text-slate-400" />
+            <span
+              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
+                isLight ? 'bg-slate-100 border-slate-300' : 'bg-slate-900 border-slate-700'
+              }`}
+            >
+              <Lock className={`w-2 h-2 ${isLight ? 'text-slate-500' : 'text-slate-400'}`} />
             </span>
           )}
         </div>
 
         {/* Name */}
-        <div className="font-heading text-[11px] sm:text-xs font-bold text-slate-100 leading-tight truncate w-full">
+        <div
+          className={`font-heading text-[11px] font-bold leading-tight truncate w-full ${
+            isLight ? 'text-slate-900' : 'text-slate-100'
+          }`}
+        >
           {p.name.replace(' (Bot)', '')}
-          {isMe && <span className="text-amber-400 ml-1">★</span>}
+          {isMe && <span className="text-amber-500 ml-0.5">★</span>}
         </div>
 
-        {/* Compact Role tag when visible */}
+        {/* Role tag when visible */}
         {showRole && (
           <div
-            className={`mt-0.5 text-[9px] font-mono-ledger font-semibold truncate w-full ${
+            className={`mt-0.5 text-[9px] font-mono-ledger font-bold truncate w-full ${
               pRole.faction === 'HITAM'
-                ? 'text-red-400'
+                ? isLight
+                  ? 'text-red-700'
+                  : 'text-red-400'
                 : pRole.faction === 'NETRAL'
-                ? 'text-violet-300'
+                ? isLight
+                  ? 'text-violet-700'
+                  : 'text-violet-300'
+                : isLight
+                ? 'text-emerald-700'
                 : 'text-emerald-400'
             }`}
           >
@@ -130,29 +269,53 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
           </div>
         )}
 
-        {/* Animated DIPECAT Stamp */}
+        {/* Fired stamp + Wolvesville bottom-right revealed role badge */}
         {!p.isAlive && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="animate-stamp-slam audit-stamp text-[10px] sm:text-xs text-red-400 bg-[#0a0d12]/90 px-2 py-0.5 rounded-xs shadow-lg">
-              DIPECAT
-            </span>
-          </div>
+          <>
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <span className="animate-stamp-slam audit-stamp text-[9px] sm:text-[10px] text-red-600 bg-white/95 px-1.5 py-0.5 rounded-xs shadow-md">
+                DIPECAT
+              </span>
+            </div>
+            <div
+              className="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-slate-900 border border-white/80 flex items-center justify-center shadow"
+              title={`Peran asli: ${pRole.name}`}
+            >
+              <RoleEmblem roleId={p.roleId} className="w-3.5 h-3.5" />
+            </div>
+          </>
         )}
-      </button>
+      </div>
     );
   };
 
   return (
     <section
       aria-label="Daftar Pemain"
-      className="relative z-10 shrink-0 px-2.5 sm:px-4 pt-2.5 pb-2 border-b border-slate-800/80 bg-[#0c1017]/55 backdrop-blur-xs space-y-2"
+      className={`relative z-10 shrink-0 px-2 sm:px-4 pt-2 pb-2 border-b space-y-1.5 transition-colors ${
+        isLight
+          ? 'bg-slate-100/75 border-slate-200/90'
+          : 'bg-[#0c1017]/55 border-slate-800/80'
+      }`}
     >
-      <div className={`grid gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+      {hintText && (
+        <div
+          className={`text-[10px] sm:text-[11px] font-heading font-semibold text-center truncate px-2 py-0.5 rounded ${
+            isLight
+              ? 'bg-white/80 text-slate-700 border border-slate-200'
+              : 'bg-indigo-950/50 text-indigo-200 border border-indigo-800/50'
+          }`}
+        >
+          {hintText}
+        </div>
+      )}
+
+      <div className={`grid gap-1.5 sm:gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
         {topRow.map((p, i) => renderCard(p, i))}
       </div>
 
       <div
-        className={`grid gap-2 ${
+        className={`grid gap-1.5 sm:gap-2 ${
           bottomRow.length === 3
             ? 'grid-cols-3 max-w-[78%] mx-auto'
             : bottomRow.length === 4

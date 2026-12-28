@@ -26,6 +26,7 @@ interface TopHudBarProps {
   maxWrongFires: number;
   cash: number;
   muted: boolean;
+  isLight: boolean;
   daySecondsLeft: number | null;
   dayTotalSeconds: number;
   onToggleMute: () => void;
@@ -33,42 +34,62 @@ interface TopHudBarProps {
   onOpenMobileCodex: () => void;
 }
 
-function getPhaseInfo(phase: GamePhase) {
+function getPhaseInfo(phase: GamePhase, isLight: boolean) {
   switch (phase) {
     case 'NIGHT':
       return {
         label: 'MALAM',
         icon: <Moon className="w-3.5 h-3.5 text-indigo-300" />,
-        cls: 'text-indigo-200 border-indigo-500/40 bg-indigo-950/50',
+        cls: 'text-indigo-200 border-indigo-500/40 bg-indigo-950/60',
       };
     case 'MORNING':
       return {
         label: 'PAGI',
-        icon: <Sunrise className="w-3.5 h-3.5 text-amber-400" />,
-        cls: 'text-amber-300 border-amber-500/40 bg-amber-950/50',
+        icon: <Sunrise className="w-3.5 h-3.5 text-amber-600" />,
+        cls: isLight
+          ? 'text-amber-900 border-amber-300 bg-amber-50'
+          : 'text-amber-300 border-amber-500/40 bg-amber-950/50',
       };
     case 'DAY':
       return {
         label: 'DISKUSI',
-        icon: <Sun className="w-3.5 h-3.5 text-amber-300" />,
-        cls: 'text-amber-200 border-amber-500/40 bg-amber-950/40',
+        icon: <Sun className="w-3.5 h-3.5 text-amber-600" />,
+        cls: isLight
+          ? 'text-sky-900 border-sky-300 bg-sky-50'
+          : 'text-amber-200 border-amber-500/40 bg-amber-950/40',
       };
     case 'VOTE':
       return {
         label: 'VOTING',
-        icon: <Gavel className="w-3.5 h-3.5 text-red-400" />,
-        cls: 'text-red-300 border-red-500/50 bg-red-950/50',
+        icon: <Gavel className="w-3.5 h-3.5 text-red-600" />,
+        cls: isLight
+          ? 'text-red-800 border-red-300 bg-red-50'
+          : 'text-red-300 border-red-500/50 bg-red-950/50',
       };
     default:
       return {
         label: 'SELESAI',
-        icon: <Flag className="w-3.5 h-3.5 text-emerald-400" />,
-        cls: 'text-emerald-300 border-emerald-500/40 bg-emerald-950/50',
+        icon: <Flag className="w-3.5 h-3.5 text-emerald-600" />,
+        cls: isLight
+          ? 'text-emerald-900 border-emerald-300 bg-emerald-50'
+          : 'text-emerald-300 border-emerald-500/40 bg-emerald-950/50',
       };
   }
 }
 
-function getOpinionStyle(opinion: AuditOpinion): string {
+function getOpinionStyle(opinion: AuditOpinion, isLight: boolean): string {
+  if (isLight) {
+    switch (opinion) {
+      case 'WTP':
+        return 'bg-emerald-50 text-emerald-800 border-emerald-300';
+      case 'WDP':
+        return 'bg-amber-50 text-amber-900 border-amber-300';
+      case 'TW':
+        return 'bg-orange-50 text-orange-900 border-orange-300';
+      case 'TMP':
+        return 'bg-red-100 text-red-900 border-red-400';
+    }
+  }
   switch (opinion) {
     case 'WTP':
       return 'bg-emerald-950/70 text-emerald-300 border-emerald-600/60';
@@ -91,6 +112,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   maxWrongFires,
   cash,
   muted,
+  isLight,
   daySecondsLeft,
   dayTotalSeconds,
   onToggleMute,
@@ -110,10 +132,10 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
     prevCashRef.current = cash;
   }, [cash]);
 
-  const info = getPhaseInfo(phase);
+  const info = getPhaseInfo(phase, isLight);
   const showTimer = phase === 'DAY' && daySecondsLeft !== null;
   const pct = showTimer ? Math.max(0, Math.min(100, (daySecondsLeft / dayTotalSeconds) * 100)) : 0;
-  const isUrgent = showTimer && daySecondsLeft <= 5;
+  const isUrgent = showTimer && daySecondsLeft <= 10;
 
   const formatTimer = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -122,14 +144,24 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   };
 
   return (
-    <header className="relative z-10 shrink-0 bg-[#0d1118]/90 backdrop-blur-md border-b border-slate-800/80">
-      <div className="px-2 sm:px-4 py-2 flex items-center justify-between gap-1.5">
-        {/* Left: Role List + Brand + Phase */}
+    <header
+      className={`relative z-20 shrink-0 backdrop-blur-md border-b transition-colors ${
+        isLight
+          ? 'bg-white/95 border-slate-200 text-slate-900'
+          : 'bg-[#0d1118]/92 border-slate-800/80 text-slate-100'
+      }`}
+    >
+      <div className="px-2 sm:px-4 py-1.5 flex items-center justify-between gap-1.5">
+        {/* Left: Role Drawer + Phase */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onOpenMobileCodex}
-            className="lg:hidden p-1.5 rounded-md bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:text-white cursor-pointer"
+            className={`lg:hidden p-1.5 rounded-md border cursor-pointer transition ${
+              isLight
+                ? 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200'
+                : 'bg-slate-900/90 border-slate-700/80 text-slate-300 hover:text-white'
+            }`}
             aria-label="Daftar Peran"
           >
             <Menu className="w-4 h-4" />
@@ -145,18 +177,22 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           </div>
         </div>
 
-        {/* Center: Countdown (DAY) + Wrong Fires / Opinion + Cash */}
+        {/* Center/Right Metrics: Countdown + Wrong Fires / Opinion + Cash */}
         <div className="flex items-center gap-1 sm:gap-2 min-w-0 justify-end flex-1">
           {showTimer && (
             <div
-              className={`px-1.5 sm:px-2.5 py-1 shrink-0 rounded-md border font-mono-ledger text-xs font-bold flex items-center gap-1.5 transition ${
+              className={`px-1.5 sm:px-2 py-1 shrink-0 rounded-md border font-mono-ledger text-[11px] font-bold flex items-center gap-1 transition ${
                 isUrgent
-                  ? 'bg-red-950/90 border-red-500 text-red-200 animate-urgent-tick'
+                  ? isLight
+                    ? 'bg-red-100 border-red-400 text-red-800 animate-urgent-tick'
+                    : 'bg-red-950/90 border-red-500 text-red-200 animate-urgent-tick'
+                  : isLight
+                  ? 'bg-amber-50 border-amber-300 text-amber-900'
                   : 'bg-amber-950/60 border-amber-600/70 text-amber-300'
               }`}
               title="Sisa waktu diskusi"
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3 h-3 shrink-0" />
               <span className="whitespace-nowrap">{formatTimer(daySecondsLeft)}</span>
             </div>
           )}
@@ -164,7 +200,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           {ruleMode === 'pro' ? (
             <div
               className={`px-1.5 sm:px-2 py-1 shrink-0 rounded-md border text-[11px] font-mono-ledger font-bold ${getOpinionStyle(
-                opinion
+                opinion,
+                isLight
               )}`}
               title="Opini Audit (Mode Pro)"
             >
@@ -174,28 +211,45 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             <div
               className={`px-1.5 sm:px-2 py-1 shrink-0 rounded-md border text-[11px] font-mono-ledger font-bold flex items-center gap-1 ${
                 wrongFires >= 2
-                  ? 'bg-red-950/75 text-red-300 border-red-600/80'
+                  ? isLight
+                    ? 'bg-red-100 text-red-800 border-red-300'
+                    : 'bg-red-950/75 text-red-300 border-red-600/80'
                   : wrongFires === 1
-                  ? 'bg-amber-950/70 text-amber-300 border-amber-600/60'
+                  ? isLight
+                    ? 'bg-amber-50 text-amber-900 border-amber-300'
+                    : 'bg-amber-950/70 text-amber-300 border-amber-600/60'
+                  : isLight
+                  ? 'bg-slate-100 text-slate-700 border-slate-300'
                   : 'bg-slate-900/80 text-slate-300 border-slate-700/80'
               }`}
               title="Batas salah pecat pegawai jujur"
             >
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span className="whitespace-nowrap"><span className="hidden sm:inline">Salah Pecat </span><span className="sm:hidden">Salah </span>{wrongFires}/{maxWrongFires}</span>
+              <AlertCircle className="w-3 h-3 shrink-0" />
+              <span className="whitespace-nowrap">
+                <span className="hidden sm:inline">Salah Pecat </span>
+                <span className="sm:hidden">Salah </span>
+                {wrongFires}/{maxWrongFires}
+              </span>
             </div>
           )}
 
           <div
             className={`px-1.5 sm:px-2 py-1 shrink-0 rounded-md border text-[11px] font-mono-ledger font-bold flex items-center gap-1 ${
               cash <= 300
-                ? 'bg-red-950/60 text-red-300 border-red-700/80'
+                ? isLight
+                  ? 'bg-red-100 text-red-800 border-red-300'
+                  : 'bg-red-950/60 text-red-300 border-red-700/80'
+                : isLight
+                ? 'bg-amber-50 text-amber-900 border-amber-300'
                 : 'bg-slate-900/80 text-amber-300 border-slate-700/80'
             } ${cashHit ? 'animate-cash-hit' : ''}`}
             title="Sisa Kas Kantor"
           >
-            <Coins className="w-3.5 h-3.5 shrink-0" />
-            <span className="whitespace-nowrap"><span className="hidden sm:inline">Rp </span>{cash} Jt</span>
+            <Coins className="w-3 h-3 shrink-0" />
+            <span className="whitespace-nowrap">
+              <span className="hidden sm:inline">Rp </span>
+              {cash} Jt
+            </span>
           </div>
         </div>
 
@@ -205,7 +259,11 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             <button
               type="button"
               onClick={onOpenGlossary}
-              className="p-1.5 rounded-md bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-amber-400 cursor-pointer transition"
+              className={`p-1.5 rounded-md border cursor-pointer transition ${
+                isLight
+                  ? 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-800'
+                  : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80 text-amber-400'
+              }`}
               title="Kamus Audit (Mode Pro)"
               aria-label="Kamus Audit"
             >
@@ -215,18 +273,22 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           <button
             type="button"
             onClick={onToggleMute}
-            className="p-1.5 rounded-md bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white cursor-pointer transition"
+            className={`p-1.5 rounded-md border cursor-pointer transition ${
+              isLight
+                ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700'
+                : 'bg-slate-900/90 hover:bg-slate-800 border-slate-700/80 text-slate-300 hover:text-white'
+            }`}
             title={muted ? 'Suara Mati' : 'Suara Aktif'}
             aria-label="Suara"
           >
-            {muted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
+            {muted ? <VolumeX className="w-4 h-4 text-red-500" /> : <Volume2 className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
       {/* Countdown Progress Bar during DAY */}
       {showTimer && (
-        <div className="h-1 w-full bg-slate-900 overflow-hidden">
+        <div className={`h-1 w-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-slate-900'}`}>
           <div
             className={`h-full transition-all duration-300 ${
               isUrgent ? 'bg-red-500' : 'bg-amber-500'

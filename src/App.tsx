@@ -5,7 +5,9 @@ import { GameOverModal } from './components/GameOverModal';
 import { GlossaryModal } from './components/GlossaryModal';
 import { LobbyScreen } from './components/LobbyScreen';
 import { PhaseBanner } from './components/PhaseBanner';
-import { PlayerGrid } from './components/PlayerGrid';
+import { PlayerGrid, SpeechBubbleData } from './components/PlayerGrid';
+import { RoleRevealOverlay } from './components/RoleRevealOverlay';
+import { RoleStrip } from './components/RoleStrip';
 import { RoleCodexSidebar } from './components/RoleCodexSidebar';
 import { RouletteWheel } from './components/RouletteWheel';
 import { StreamPanel } from './components/StreamPanel';
@@ -20,6 +22,7 @@ import {
   resolveNightMulti,
   resolveVote,
   resolveVoteMulti,
+  toggleReadyToVote,
 } from './engine/gameEngine';
 import {
   getOrCreatePeerId,
@@ -36,11 +39,12 @@ import {
   RoleId,
   RuleMode,
   StreamItem,
+  SuspectTag,
 } from './types/game';
 import { soundEngine } from './utils/sound';
 
-const SOLO_DAY_SECONDS = 30;
-const MULTI_DAY_SECONDS = 60;
+const SOLO_DAY_SECONDS = 90;
+const MULTI_DAY_SECONDS = 120;
 
 function getPhaseBgClass(phase: GamePhase | undefined): string {
   switch (phase) {
@@ -65,6 +69,10 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [selectedFraudSchemeId, setSelectedFraudSchemeId] = useState<FraudSchemeId | null>(null);
   const [humanAccusedHint, setHumanAccusedHint] = useState<string | null>(null);
+  const [showRoleReveal, setShowRoleReveal] = useState(false);
+  const [activeBubbles, setActiveBubbles] = useState<Record<string, SpeechBubbleData>>({});
+  const [suspectTags, setSuspectTags] = useState<Record<string, SuspectTag>>({});
+  const bubbleTimersRef = useRef<Record<string, number>>({});
 
   // Cinematic Phase Transition Banner
   const [bannerVisible, setBannerVisible] = useState(false);
@@ -106,7 +114,7 @@ export function App() {
 
   // Trigger dramatic phase banner on phase/day change
   useEffect(() => {
-    if (!gameState || (gameState.isMultiplayer && !mpRouletteAccepted)) return;
+    if (!gameState || showRoleReveal || (gameState.isMultiplayer && !mpRouletteAccepted)) return;
     if (gameState.phase === 'LOBBY' || gameState.phase === 'GAME_OVER') return;
     const key = `${gameState.day}-${gameState.phase}`;
     if (lastBannerKeyRef.current !== key) {
@@ -115,16 +123,45 @@ export function App() {
       const t = window.setTimeout(() => setBannerVisible(false), 1350);
       return () => window.clearTimeout(t);
     }
-  }, [gameState?.day, gameState?.phase, gameState?.isMultiplayer, mpRouletteAccepted]);
+  }, [gameState?.day, gameState?.phase, gameState?.isMultiplayer, mpRouletteAccepted, showRoleReveal]);
 
   const clearBotTimers = () => {
     botTimersRef.current.forEach((id) => window.clearTimeout(id));
     botTimersRef.current = [];
   };
 
+  const clearAllBubbles = () => {
+    Object.values(bubbleTimersRef.current).forEach((id) => window.clearTimeout(id));
+    bubbleTimersRef.current = {};
+    setActiveBubbles({});
+  };
+
+  const showSpeechBubble = (playerId: string | undefined, text: string, id: string) => {
+    if (!playerId) return;
+    if (bubbleTimersRef.current[playerId]) {
+      window.clearTimeout(bubbleTimersRef.current[playerId]);
+    }
+    setActiveBubbles((prev) => ({ ...prev, [playerId]: { id, text } }));
+    bubbleTimersRef.current[playerId] = window.setTimeout(() => {
+      setActiveBubbles((prev) => {
+        if (prev[playerId]?.id !== id) return prev;
+        const next = { ...prev };
+        delete next[playerId];
+        return next;
+      });
+    }, 6000);
+  };
+
+  useEffect(() => {
+    if (gameState?.phase !== 'DAY') {
+      clearAllBubbles();
+    }
+  }, [gameState?.phase]);
+
   useEffect(() => {
     return () => {
       clearBotTimers();
+      clearAllBubbles();
       multiplayerService.leaveRoom();
     };
   }, []);
@@ -147,6 +184,7 @@ export function App() {
       ...curr,
       phase: 'VOTE',
       dayCountdownEndAt: null,
+      readyToVoteIds: [],
       selectedTargetId: null,
       stream: [
         ...curr.stream,
@@ -289,6 +327,7 @@ export function App() {
       }
 
       if (event.type === 'CHAT_MSG') {
+        showSpeechBubble(event.item.senderId, event.item.body, event.item.id);
         setGameState((prev) => {
           if (!prev) return prev;
           if (prev.stream.some((s) => s.id === event.item.id)) return prev;
@@ -319,6 +358,16 @@ export function App() {
         const updated = applyHrdSidak(curr, event.targetId, event.actorId);
         soundEngine.playSidak();
         broadcastStateSync(updated);
+        return;
+      }
+
+      if (event.type === 'READY_VOTE' && curr.phase === 'DAY') {
+        const { state: updated, shouldAdvanceToVote } = toggleReadyToVote(curr, event.playerId);
+        if (shouldAdvanceToVote) {
+          triggerVotePhase(updated);
+        } else {
+          broadcastStateSync(updated);
+        }
         return;
       }
 
@@ -383,6 +432,9 @@ export function App() {
     setMpRouletteAccepted(true);
     setHasSubmittedPhaseAction(false);
     setPhaseProgress(null);
+    setSuspectTags({});
+    clearAllBubbles();
+    setShowRoleReveal(true);
     setGameState(initMatch(opts));
   };
 
@@ -413,6 +465,9 @@ export function App() {
       playerCount: opts.playerCount,
     });
 
+    setSuspectTags({});
+    clearAllBubbles();
+    setShowRoleReveal(false);
     setGameState(personalizeGameState(canonical, localPeerId));
     setMpRouletteAccepted(false);
     setMpRouletteLockedRole(null);
@@ -489,6 +544,7 @@ export function App() {
       ...gameState,
       phase: 'DAY',
       dayCountdownEndAt: countdownEndAt,
+      readyToVoteIds: [],
       selectedTargetId: null,
       stream: [
         ...gameState.stream,
@@ -532,6 +588,9 @@ export function App() {
     botMsgs.forEach((msg, idx) => {
       const delayMs = 1200 + idx * 3800;
       const timerId = window.setTimeout(() => {
+        const latest = gameStateRef.current;
+        if (!latest || latest.phase !== 'DAY' || latest.day !== dayState.day) return;
+        showSpeechBubble(msg.senderId, msg.body, msg.id);
         setGameState((curr) => {
           if (!curr || curr.phase !== 'DAY' || curr.day !== dayState.day) return curr;
           if (curr.stream.some((s) => s.id === msg.id)) return curr;
@@ -565,9 +624,52 @@ export function App() {
       timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
     };
 
+    showSpeechBubble(human.id, text, item.id);
     setGameState((prev) => (prev ? { ...prev, stream: [...prev.stream, item] } : prev));
     if (gameState.isMultiplayer) {
       multiplayerService.sendEvent({ type: 'CHAT_MSG', item });
+    }
+  };
+
+  const handleCycleSuspectTag = (playerId: string) => {
+    const order: SuspectTag[] = ['none', 'safe', 'sus', 'evil'];
+    setSuspectTags((prev) => {
+      const curr = prev[playerId] ?? 'none';
+      const next = order[(order.indexOf(curr) + 1) % order.length];
+      return { ...prev, [playerId]: next };
+    });
+  };
+
+  const handleToggleReadyVote = () => {
+    if (!gameState || gameState.phase !== 'DAY') return;
+    if (!gameState.isMultiplayer) {
+      const { state: updated, shouldAdvanceToVote } = toggleReadyToVote(
+        gameState,
+        gameState.humanPlayerId
+      );
+      if (shouldAdvanceToVote) {
+        triggerVotePhase(updated);
+      } else {
+        setGameState(updated);
+      }
+      return;
+    }
+
+    if (isRoomHost) {
+      const { state: updated, shouldAdvanceToVote } = toggleReadyToVote(
+        gameState,
+        gameState.humanPlayerId
+      );
+      if (shouldAdvanceToVote) {
+        triggerVotePhase(updated);
+      } else {
+        broadcastStateSync(updated);
+      }
+    } else {
+      multiplayerService.sendEvent({
+        type: 'READY_VOTE',
+        playerId: gameState.humanPlayerId,
+      });
     }
   };
 
@@ -649,6 +751,19 @@ export function App() {
     : null;
 
   const dayTotalSeconds = gameState?.isMultiplayer ? MULTI_DAY_SECONDS : SOLO_DAY_SECONDS;
+  const isLight =
+    gameState?.phase === 'MORNING' ||
+    gameState?.phase === 'DAY' ||
+    gameState?.phase === 'VOTE';
+  const deadRoleIds = gameState
+    ? gameState.players.filter((p) => !p.isAlive).map((p) => p.roleId)
+    : [];
+  const syndicatePartners =
+    gameState && localPlayer && ROLES[localPlayer.roleId].faction === 'HITAM'
+      ? gameState.players.filter(
+          (p) => p.id !== localPlayer.id && ROLES[p.roleId].faction === 'HITAM'
+        )
+      : [];
 
   return (
     <>
@@ -682,7 +797,7 @@ export function App() {
               lockedRoleId={mpRouletteLockedRole}
               forcedRoleId={localPlayer.roleId}
               onRoleLocked={(r) => setMpRouletteLockedRole(r)}
-              onAcceptAndEnter={() => setMpRouletteAccepted(true)}
+              onAcceptAndEnter={() => { setMpRouletteAccepted(true); setShowRoleReveal(true); }}
             />
 
             {mpRouletteLockedRole && (
@@ -704,12 +819,13 @@ export function App() {
           </div>
         </div>
       ) : (
-        <div className={`bg-stage ${getPhaseBgClass(gameState.phase)} h-[100dvh] w-full flex overflow-hidden`}>
+        <div className={`bg-stage ${isLight ? '' : 'bg-stage-dark'} ${getPhaseBgClass(gameState.phase)} h-[100dvh] w-full flex overflow-hidden`}>
           <RoleCodexSidebar
             expansionEnabled={gameState.expansionEnabled}
             playerCount={gameState.playerCount}
             humanRoleId={localPlayer?.roleId ?? null}
-            deadRoleIds={gameState.players.filter((p) => !p.isAlive).map((p) => p.roleId)}
+            deadRoleIds={deadRoleIds}
+            isLight={isLight}
             mobileOpen={mobileCodexOpen}
             onCloseMobile={() => setMobileCodexOpen(false)}
           />
@@ -725,6 +841,7 @@ export function App() {
               maxWrongFires={gameState.maxWrongFires}
               cash={gameState.cash}
               muted={muted}
+              isLight={isLight}
               daySecondsLeft={daySecondsLeft}
               dayTotalSeconds={dayTotalSeconds}
               onToggleMute={handleToggleMute}
@@ -732,22 +849,42 @@ export function App() {
               onOpenMobileCodex={() => setMobileCodexOpen(true)}
             />
 
+            <RoleStrip
+              expansionEnabled={gameState.expansionEnabled}
+              playerCount={gameState.playerCount}
+              humanRoleId={localPlayer!.roleId}
+              deadRoleIds={deadRoleIds}
+              isLight={isLight}
+            />
+
             <PlayerGrid
               players={gameState.players}
               localPlayerId={gameState.humanPlayerId}
               humanRoleId={localPlayer!.roleId}
               phase={gameState.phase}
+              isLight={isLight}
               selectedTargetId={gameState.selectedTargetId}
               lockedAction={Boolean(gameState.isMultiplayer && hasSubmittedPhaseAction)}
+              activeBubbles={activeBubbles}
+              suspectTags={suspectTags}
               onSelectTarget={handleSelectTarget}
+              onCycleSuspectTag={handleCycleSuspectTag}
             />
 
-            <StreamPanel items={gameState.stream} localPlayerId={gameState.humanPlayerId} ruleMode={gameState.ruleMode} />
+            <StreamPanel
+              items={gameState.stream}
+              localPlayerId={gameState.humanPlayerId}
+              humanRoleId={localPlayer!.roleId}
+              phase={gameState.phase}
+              ruleMode={gameState.ruleMode}
+              isLight={isLight}
+            />
 
             <ActionDock
               state={gameState}
               isMultiplayer={Boolean(gameState.isMultiplayer)}
               isHost={isRoomHost}
+              isLight={isLight}
               hasSubmittedPhaseAction={hasSubmittedPhaseAction}
               phaseProgress={phaseProgress}
               daySecondsLeft={daySecondsLeft}
@@ -758,12 +895,21 @@ export function App() {
               onProceedToDay={handleProceedToDay}
               onSendChat={handleSendChat}
               onUseHrdSidak={handleUseHrdSidak}
+              onToggleReadyVote={handleToggleReadyVote}
               onSubmitVote={handleSubmitVote}
               onForceResolveVote={handleForceResolveVote}
             />
           </main>
 
           <PhaseBanner phase={gameState.phase} day={gameState.day} visible={bannerVisible} />
+
+          {showRoleReveal && localPlayer && (
+            <RoleRevealOverlay
+              roleId={localPlayer.roleId}
+              partners={syndicatePartners}
+              onStart={() => setShowRoleReveal(false)}
+            />
+          )}
 
           <GameOverModal
             state={gameState}
