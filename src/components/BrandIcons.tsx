@@ -147,6 +147,16 @@ export const RoleEmblem: React.FC<{ roleId: RoleId; className?: string }> = ({
           <path d="M6 23H22" stroke="#fca5a5" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
+    case 'orang_dalam':
+      // Corporate Insider Target-Chain Badge
+      return (
+        <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+          <circle cx="14" cy="14" r="9.5" fill="#7f1d1d" stroke="#f87171" strokeWidth="2" />
+          <circle cx="14" cy="11" r="3" fill="#fecaca" />
+          <path d="M9.5 19.2C10.5 16.4 17.5 16.4 18.5 19.2" stroke="#fca5a5" strokeWidth="2" strokeLinecap="round" />
+          <path d="M14 2.5V5.5M14 22.5V25.5M2.5 14H5.5M22.5 14H25.5" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
     case 'pemalsu_ttd':
       // Forged Rubber Stamp / Nib
       return (

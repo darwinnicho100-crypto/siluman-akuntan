@@ -874,6 +874,8 @@ export function App() {
             <StreamPanel
               items={gameState.stream}
               localPlayerId={gameState.humanPlayerId}
+              localPlayerSeat={localPlayer?.seat ?? 0}
+              localPlayerName={localPlayer?.name ?? ''}
               humanRoleId={localPlayer!.roleId}
               phase={gameState.phase}
               ruleMode={gameState.ruleMode}

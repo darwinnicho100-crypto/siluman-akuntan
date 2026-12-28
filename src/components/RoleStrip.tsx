@@ -89,7 +89,7 @@ export const RoleStrip: React.FC<RoleStripProps> = ({
           }`}
         >
           <RoleEmblem roleId={inspected.id} className="w-4 h-4 shrink-0" />
-          <span className="truncate">
+          <span className="min-w-0 flex-1 whitespace-normal break-words leading-snug">
             <strong>{inspected.name}</strong> ({inspected.abilityName}): {inspected.summary}
           </span>
         </button>

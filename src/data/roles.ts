@@ -10,8 +10,8 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     divisionTag: 'Auditor',
     abilityName: 'Cek Catatan',
     nightPrompt: 'Pilih 1 orang untuk dicek catatannya.',
-    summary: 'Cek 1 orang tiap malam untuk tahu dia bersih atau mencurigakan.',
-    details: 'Cek 1 orang tiap malam untuk tahu dia bersih atau mencurigakan.',
+    summary: 'Cek 1 orang tiap malam untuk tahu dia bersih atau koruptor.',
+    details: 'Cek 1 orang tiap malam untuk tahu dia bersih atau koruptor.',
     needsNightTarget: true,
   },
   kasir_utama: {
@@ -22,9 +22,9 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     division: 'Kasir',
     divisionTag: 'Kasir',
     abilityName: 'Jaga Kas',
-    nightPrompt: 'Pilih 1 orang untuk dilindungi malam ini.',
-    summary: 'Lindungi 1 orang dari fitnah. Kalau kena koruptor, uang curian berkurang setengah.',
-    details: 'Lindungi 1 orang dari fitnah. Kalau kena koruptor, uang curian berkurang setengah.',
+    nightPrompt: 'Pilih 1 orang untuk dijaga malam ini.',
+    summary: 'Jaga 1 pegawai & potong separuh kerugian kas malam ini.',
+    details: 'Jaga 1 pegawai & potong separuh kerugian kas malam ini.',
     needsNightTarget: true,
   },
   staff_pajak: {
@@ -81,6 +81,19 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     needsNightTarget: false,
     choosesFraudScheme: true,
   },
+  orang_dalam: {
+    id: 'orang_dalam',
+    name: 'Orang Dalam',
+    shortName: 'Orang Dalam',
+    faction: 'HITAM',
+    division: 'Sindikat',
+    divisionTag: null,
+    abilityName: 'Tandai Target',
+    nightPrompt: 'Pilih 1 pegawai. Jika kamu dipecat, dia ikut dipecat.',
+    summary: 'Tandai 1 pegawai tiap malam. Jika kamu dipecat, dia ikut dipecat.',
+    details: 'Tandai 1 pegawai tiap malam. Jika kamu dipecat, dia ikut dipecat.',
+    needsNightTarget: true,
+  },
   pemalsu_ttd: {
     id: 'pemalsu_ttd',
     name: 'Tukang Fitnah',
@@ -92,6 +105,7 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     nightPrompt: 'Pilih 1 orang untuk difitnah malam ini.',
     summary: 'Palsukan tanda tangan 1 orang supaya kelihatan bersalah saat dicek.',
     details: 'Palsukan tanda tangan 1 orang supaya kelihatan bersalah saat dicek.',
+    isExpansion: true,
     needsNightTarget: true,
   },
   makelar_faktur: {
@@ -145,11 +159,11 @@ export const CORE_ROLE_IDS: RoleId[] = [
   'kepala_gudang',
   'hrd_kepatuhan',
   'dalang_fraud',
-  'pemalsu_ttd',
+  'orang_dalam',
 ];
 
 export const EXPANSION_ROLE_IDS: RoleId[] = [
-  'makelar_faktur',
+  'pemalsu_ttd',
   'konsultan_eksternal',
   'petugas_pajak_independen',
 ];

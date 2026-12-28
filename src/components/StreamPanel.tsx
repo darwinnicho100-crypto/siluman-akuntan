@@ -1,3 +1,4 @@
+import { isMentioningPlayer } from '../utils/mentions';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -15,6 +16,8 @@ import { GamePhase, RoleId, RuleMode, StreamItem } from '../types/game';
 interface StreamPanelProps {
   items: StreamItem[];
   localPlayerId: string;
+  localPlayerSeat: number;
+  localPlayerName: string;
   humanRoleId: RoleId;
   phase: GamePhase;
   ruleMode: RuleMode;
@@ -24,6 +27,8 @@ interface StreamPanelProps {
 export const StreamPanel: React.FC<StreamPanelProps> = ({
   items,
   localPlayerId,
+  localPlayerSeat,
+  localPlayerName,
   humanRoleId,
   phase,
   ruleMode,
@@ -271,11 +276,18 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
           }
 
           if (item.kind === 'CHAT') {
+            const mentionedMe =
+              item.senderId !== localPlayerId &&
+              isMentioningPlayer(item.body, localPlayerSeat, localPlayerName);
             return (
               <div
                 key={item.id}
                 className={`animate-msg-in rounded-lg border px-2.5 py-1.5 ${
-                  isLight
+                  mentionedMe
+                    ? isLight
+                      ? 'bg-pink-100/90 border-pink-300 border-l-4 border-l-rose-500 text-slate-900'
+                      : 'bg-pink-950/50 border-pink-500/50 border-l-4 border-l-rose-400 text-pink-50'
+                    : isLight
                     ? 'bg-white border-slate-200 text-slate-900 shadow-2xs'
                     : 'bg-slate-900/80 border-slate-800/80 text-slate-100'
                 }`}
@@ -299,8 +311,16 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
                     {item.timestamp}
                   </span>
                 </div>
-                <p className={`text-xs leading-snug ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
-                  {item.body}
+                <p className={`text-xs leading-snug ${mentionedMe ? '' : isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+                  {item.body.split(/(#\d+)/g).map((part, idx) =>
+                    /^#\d+$/.test(part) ? (
+                      <strong key={idx} className={isLight ? 'text-rose-600' : 'text-pink-300'}>
+                        {part}
+                      </strong>
+                    ) : (
+                      <span key={idx}>{part}</span>
+                    )
+                  )}
                 </p>
               </div>
             );

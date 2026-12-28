@@ -335,6 +335,7 @@ function buildInitialState(args: {
     lastVoteTally: null,
     winner: null,
     independentTaxGuessId: null,
+    orangDalamTargetId: null,
     nightActionsHistory: {},
     botSuspicion,
   };
@@ -493,7 +494,8 @@ export function resolveNightMulti(
   );
 
   // 3. Tukang Fitnah (Fitnah)
-  const pemalsuAction = actions.find((a) => a.roleId === 'pemalsu_ttd');
+  const hasFramerInMatch = state.players.some((p) => p.roleId === 'pemalsu_ttd');
+  const pemalsuAction = hasFramerInMatch ? actions.find((a) => a.roleId === 'pemalsu_ttd') : undefined;
   const rawFramedTargetId = pemalsuAction?.targetId ?? null;
   const framingBlocked = Boolean(rawFramedTargetId && rawFramedTargetId === protectedTargetId);
   const effectiveFramedTargetId = framingBlocked ? null : rawFramedTargetId;
@@ -505,6 +507,15 @@ export function resolveNightMulti(
   // 5. Detektif Pajak (Tebak Bos)
   const taxIndepAction = actions.find((a) => a.roleId === 'petugas_pajak_independen');
   const updatedTaxGuess = taxIndepAction?.targetId ?? state.independentTaxGuessId;
+
+  // Orang Dalam marks 1 alive player (not themselves). Target persists until re-picked or dies.
+  const orangDalam = state.players.find((p) => p.roleId === 'orang_dalam' && p.isAlive);
+  const orangDalamAction = actions.find((a) => a.roleId === 'orang_dalam');
+  let nextOrangDalamTargetId = state.orangDalamTargetId ?? null;
+  if (orangDalam && orangDalamAction?.targetId && orangDalamAction.targetId !== orangDalam.id) {
+    const marked = state.players.find((p) => p.id === orangDalamAction.targetId && p.isAlive);
+    if (marked) nextOrangDalamTargetId = marked.id;
+  }
 
   // 6. Cash deduction (halved if Kasir guarded Bos Koruptor!)
   const actualLoss = dualControlHalved ? Math.round(scheme.cashLoss / 2) : scheme.cashLoss;
@@ -592,7 +603,9 @@ export function resolveNightMulti(
         : '';
 
       const rawBody = appearsGuilty
-        ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)${chainSuffix}`
+        ? hasFramerInMatch
+          ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)${chainSuffix}`
+          : `${tLabel}: KORUPTOR !${chainSuffix}`
         : `${tLabel}: BERSIH ✓${chainSuffix}`;
 
       report = {
@@ -609,7 +622,9 @@ export function resolveNightMulti(
       const tRole = ROLES[target.roleId];
       const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
       const rawBody = appearsGuilty
+        ? hasFramerInMatch
         ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)`
+        : `${tLabel}: KORUPTOR !`
         : `${tLabel}: BERSIH ✓`;
 
       report = {
@@ -626,7 +641,9 @@ export function resolveNightMulti(
       const tRole = ROLES[target.roleId];
       const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
       const rawBody = appearsGuilty
+        ? hasFramerInMatch
         ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)`
+        : `${tLabel}: KORUPTOR !`
         : `${tLabel}: STOK COCOK ✓`;
 
       report = {
@@ -643,7 +660,9 @@ export function resolveNightMulti(
       const tRole = ROLES[target.roleId];
       const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
       const rawBody = appearsGuilty
+        ? hasFramerInMatch
         ? `${tLabel}: AKTIF MALAM ! (koruptor / kena fitnah)`
+        : `${tLabel}: AKTIF MALAM (KORUPTOR) !`
         : `${tLabel}: OFFLINE (AMAN) ✓`;
 
       report = {
@@ -659,7 +678,7 @@ export function resolveNightMulti(
     } else if (act.roleId === 'kasir_utama') {
       const isSelfGuard = target?.id === actor.id;
       const targetName = isSelfGuard ? 'dirimu sendiri' : tLabel || 'kas kantor';
-      let guardStatus = `Menjaga ${targetName}: Aman ✓`;
+      let guardStatus = hasFramerInMatch ? `Menjaga ${targetName}: Aman ✓` : `Menjaga ${targetName}: aman semalam ✓`;
       if (dualControlHalved) {
         guardStatus = `${targetName}: BOS KORUPTOR! Berhasil menahan setengah uang curian!`;
       } else if (framingBlocked) {
@@ -713,6 +732,18 @@ export function resolveNightMulti(
             ? `Fitnah ke ${tLabel} gagal (dijaga Kasir).`
             : `Fitnah ke ${tLabel} berhasil!`
           : 'Tidak ada target fitnah.',
+      };
+    } else if (act.roleId === 'orang_dalam') {
+      const marked = findPlayer(nextOrangDalamTargetId);
+      report = {
+        day: state.day,
+        recipientId: actor.id,
+        title: 'Tandai Target',
+        body: marked
+          ? `Target seret: #${marked.seat} ${cleanName(marked.name)}. Jika kamu dipecat, dia ikut keluar.`
+          : 'Belum ada target yang ditandai.',
+        targetId: marked?.id,
+        targetName: marked?.name,
       };
     } else if (act.roleId === 'makelar_faktur') {
       report = {
@@ -817,6 +848,7 @@ export function resolveNightMulti(
     stream: newStream,
     matchLog: newLog,
     independentTaxGuessId: updatedTaxGuess,
+    orangDalamTargetId: nextOrangDalamTargetId,
     nightActionsHistory: {
       ...state.nightActionsHistory,
       [state.day]: actions,
@@ -855,8 +887,11 @@ export function applyHrdSidak(
     ROLES[target.roleId].faction === 'HITAM' || Boolean(target.isFramedTonight);
   const tName = cleanName(target.name);
 
+  const hasFramerInMatch = state.players.some((p) => p.roleId === 'pemalsu_ttd');
   const revealText = appearsSuspicious
-    ? `${tName} tercatat aktif tengah malam! (Bisa jadi koruptor atau kena fitnah).`
+    ? hasFramerInMatch
+      ? `${tName} tercatat aktif tengah malam! (Bisa jadi koruptor atau kena fitnah).`
+      : `${tName} tercatat aktif tengah malam — KORUPTOR !`
     : `${tName} aman — tidak aktif semalam.`;
 
   const nextSuspicion: Record<string, Record<string, number>> = {};
@@ -964,7 +999,7 @@ export function resolveVoteMulti(
   let newOpinion: AuditOpinion = state.opinion;
   let newWrongFires = state.wrongFires;
 
-  const updatedPlayers = state.players.map((p) => {
+  let updatedPlayers = state.players.map((p) => {
     const votesReceived = counts[p.id] ?? 0;
     if (p.id === eliminatedPlayerId) {
       eliminatedPlayer = {
@@ -977,6 +1012,19 @@ export function resolveVoteMulti(
     }
     return { ...p, votesReceived };
   });
+
+  // Orang Dalam drags their marked target out when voted out. Dragged victim does NOT count as a wrong fire.
+  let draggedVictim: Player | null = null;
+  if (eliminatedPlayer && (eliminatedPlayer as Player).roleId === 'orang_dalam') {
+    const markedId = state.orangDalamTargetId;
+    const marked = updatedPlayers.find(
+      (p) => p.id === markedId && p.isAlive && p.id !== (eliminatedPlayer as Player).id
+    );
+    if (marked) {
+      draggedVictim = { ...marked, isAlive: false, firedOnDay: state.day };
+      updatedPlayers = updatedPlayers.map((p) => (p.id === marked.id ? draggedVictim! : p));
+    }
+  }
 
   // Wrong fire counter & Audit Opinion ONLY drop when an innocent (non-Corruptor, non-Konsultan) player is fired!
   // Tie votes and Abstain majority keep wrongFires & Audit Opinion SAFE.
@@ -1020,6 +1068,10 @@ export function resolveVoteMulti(
       ? ` Salah pecat: ${newWrongFires}/${state.maxWrongFires}.`
       : '';
     resultBody = `${cleanName(ep.name)} resmi DIPECAT (${counts[ep.id]} suara). Peran: ${epRole.name} — ${factionLabel}.${penaltySuffix}`;
+    if (draggedVictim) {
+      const dv = draggedVictim as Player;
+      resultBody = `#${ep.seat} ${cleanName(ep.name)} (Orang Dalam) dipecat! Sebelum keluar, dia menyeret #${dv.seat} ${cleanName(dv.name)} (${ROLES[dv.roleId].name}) ikut dipecat.`;
+    }
   } else if (isQuorumFailed) {
     resultBody = `Mayoritas pilih lewati (${abstainCount}/${aliveCount}). Tidak ada yang dipecat.`;
   } else {

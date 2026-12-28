@@ -151,7 +151,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           : 'bg-[#0d1118]/92 border-slate-800/80 text-slate-100'
       }`}
     >
-      <div className="px-2 sm:px-4 py-1.5 flex items-center justify-between gap-1.5">
+      <div className="px-1.5 sm:px-4 py-1.5 flex items-center justify-between gap-1 sm:gap-1.5 overflow-hidden">
         {/* Left: Role Drawer + Phase */}
         <div className="flex items-center gap-1.5 shrink-0">
           <button
@@ -170,9 +170,10 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           <SilumanLogo className="hidden md:block w-7 h-7 shrink-0" />
 
           <div className={`flex items-center gap-1 rounded-md border px-1.5 sm:px-2 py-1 shrink-0 ${info.cls}`}>
-            {info.icon}
-            <span className="text-[11px] font-mono-ledger font-bold tracking-wide whitespace-nowrap">
-              H{day}/{maxDays} • {info.label}
+            <span className="hidden sm:inline-flex">{info.icon}</span>
+            <span className="text-[10px] sm:text-[11px] font-mono-ledger font-bold tracking-wide whitespace-nowrap">
+              <span className="sm:hidden">H{day}</span>
+              <span className="hidden sm:inline">H{day}/{maxDays} • {info.label}</span>
             </span>
           </div>
         </div>
@@ -192,7 +193,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               }`}
               title="Sisa waktu diskusi"
             >
-              <Clock className="w-3 h-3 shrink-0" />
+              <Clock className="hidden sm:block w-3 h-3 shrink-0" />
               <span className="whitespace-nowrap">{formatTimer(daySecondsLeft)}</span>
             </div>
           )}
@@ -224,7 +225,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               }`}
               title="Batas salah pecat pegawai jujur"
             >
-              <AlertCircle className="w-3 h-3 shrink-0" />
+              <AlertCircle className="hidden sm:block w-3 h-3 shrink-0" />
               <span className="whitespace-nowrap">
                 <span className="hidden sm:inline">Salah Pecat </span>
                 <span className="sm:hidden">Salah </span>
@@ -245,7 +246,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             } ${cashHit ? 'animate-cash-hit' : ''}`}
             title="Sisa Kas Kantor"
           >
-            <Coins className="w-3 h-3 shrink-0" />
+            <Coins className="hidden sm:block w-3 h-3 shrink-0" />
             <span className="whitespace-nowrap">
               <span className="hidden sm:inline">Rp </span>
               {cash} Jt

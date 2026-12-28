@@ -13,6 +13,7 @@ export type RoleId =
   | 'kepala_gudang'
   | 'hrd_kepatuhan'
   | 'dalang_fraud'
+  | 'orang_dalam'
   | 'pemalsu_ttd'
   | 'makelar_faktur'
   | 'konsultan_eksternal'
@@ -188,6 +189,7 @@ export interface GameState {
   lastVoteTally: VoteTally | null;
   winner: WinnerInfo | null;
   independentTaxGuessId: string | null;
+  orangDalamTargetId: string | null;
   nightActionsHistory: Record<number, NightActionSubmission[]>;
   botSuspicion: Record<string, Record<string, number>>;
 }

@@ -3,6 +3,7 @@ import { CheckCircle2, Lock } from 'lucide-react';
 import { ROLES } from '../data/roles';
 import { GamePhase, Player, RoleId, SuspectTag } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { isMentioningPlayer } from '../utils/mentions';
 import { RoleEmblem } from './BrandIcons';
 
 export interface SpeechBubbleData {
@@ -169,10 +170,18 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             key={bubble.id}
             className="animate-speech-pop pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-30 w-max max-w-[145px] sm:max-w-[175px]"
           >
-            <div className="px-2 py-1 rounded-lg bg-white text-slate-900 border border-slate-300 shadow-lg text-[10px] leading-tight font-medium text-left break-words">
+            <div className={`px-2 py-1 rounded-lg shadow-lg text-[10px] leading-tight font-medium text-left break-words ${
+                me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name)
+                  ? 'bg-pink-100 text-slate-900 border border-pink-400 ring-2 ring-pink-300/80'
+                  : 'bg-white text-slate-900 border border-slate-300'
+              }`}>
               {bubble.text.length > 44 ? `${bubble.text.slice(0, 42)}…` : bubble.text}
             </div>
-            <div className="w-2 h-2 bg-white border-r border-b border-slate-300 rotate-45 mx-auto -mt-1" />
+            <div className={`w-2 h-2 border-r border-b rotate-45 mx-auto -mt-1 ${
+              me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name)
+                ? 'bg-pink-100 border-pink-400'
+                : 'bg-white border-slate-300'
+            }`} />
           </div>
         )}
 

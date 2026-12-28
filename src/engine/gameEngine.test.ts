@@ -1,3 +1,5 @@
+import { isMentioningPlayer } from '../utils/mentions';
+import { getActiveRoleIds } from '../data/roles';
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../types/game';
 import { FRAUD_SCHEMES } from '../data/fraudSchemes';
@@ -87,6 +89,8 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'kasir_utama',
+      expansionEnabled: true,
+      playerCount: 10,
       rng: fixedRng,
     });
     const pemalsu = state.players.find((p) => p.roleId === 'pemalsu_ttd')!;
@@ -115,6 +119,8 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'pemalsu_ttd',
+      expansionEnabled: true,
+      playerCount: 10,
       rng: fixedRng,
     });
     const target = state.players.find((p) => ROLES[p.roleId].faction === 'PUTIH' && p.roleId !== 'kasir_utama')!;
@@ -536,5 +542,78 @@ describe('Wolvesville UX — Siap Vote (>50% Majority) & Concise 1-Line Reports'
     const rep = morning.privateReports.find((r) => r.recipientId === state.humanPlayerId);
     expect(rep?.body).toContain(`#${target.seat}`);
     expect(rep?.body).toMatch(/BERSIH ✓|MENCURIGAKAN !/);
+  });
+});
+
+describe('Orang Dalam, roster, strict checks, mentions', () => {
+  it('7-player roster has orang_dalam and no pemalsu_ttd; 10-player includes pemalsu_ttd', () => {
+    const seven = getActiveRoleIds(false, 7);
+    expect(seven).toContain('orang_dalam');
+    expect(seven).not.toContain('pemalsu_ttd');
+    expect(seven).toHaveLength(7);
+
+    const ten = getActiveRoleIds(true, 10);
+    expect(ten).toContain('pemalsu_ttd');
+    expect(ten).toContain('orang_dalam');
+
+    const match = initMatch({ humanRoleId: 'auditor_internal', rng: () => 0.2 });
+    const ids = match.players.map((p) => p.roleId);
+    expect(ids).toContain('orang_dalam');
+    expect(ids).not.toContain('pemalsu_ttd');
+  });
+
+  it('orang_dalam marks a target and drags them out when fired, without incrementing wrongFires', () => {
+    const base = initMatch({ humanRoleId: 'orang_dalam', rng: () => 0.35 });
+    const od = base.players.find((p) => p.roleId === 'orang_dalam')!;
+    const victim = base.players.find((p) => p.id !== od.id && ROLES[p.roleId].faction === 'PUTIH')!;
+    const night = resolveNight(
+      { ...base, phase: 'NIGHT' },
+      { actorId: od.id, roleId: 'orang_dalam', targetId: victim.id },
+      () => 0.2
+    );
+    expect(night.orangDalamTargetId).toBe(victim.id);
+    const odReport = night.privateReports.find((r) => r.recipientId === od.id);
+    expect(odReport?.body).toContain('Target seret:');
+    expect(odReport?.body).toContain(`#${victim.seat}`);
+
+    const humans = night.players.map((p) => ({ ...p, isHuman: true }));
+    const votes: Record<string, string | 'ABSTAIN'> = {};
+    for (const p of humans) votes[p.id] = p.id === od.id ? victim.id : od.id;
+    const voted = resolveVoteMulti({ ...night, phase: 'VOTE', players: humans, lastVoteTally: null }, votes);
+    expect(voted.players.find((p) => p.id === od.id)?.isAlive).toBe(false);
+    expect(voted.players.find((p) => p.id === victim.id)?.isAlive).toBe(false);
+    expect(voted.wrongFires).toBe(0);
+    const result = voted.stream.find((s) => s.kind === 'VOTE_RESULT');
+    expect(result?.body).toContain('Orang Dalam');
+    expect(result?.body).toContain('menyeret');
+  });
+
+  it('7-player check reports are strict KORUPTOR / BERSIH with no fitnah wording', () => {
+    const state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'basic', rng: () => 0.3 });
+    const black = state.players.find((p) => ROLES[p.roleId].faction === 'HITAM')!;
+    const white = state.players.find((p) => p.id !== state.humanPlayerId && ROLES[p.roleId].faction === 'PUTIH')!;
+    const guilty = resolveNight(
+      state,
+      { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: black.id },
+      () => 0.3
+    );
+    const clean = resolveNight(
+      state,
+      { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: white.id },
+      () => 0.3
+    );
+    const g = guilty.privateReports.find((r) => r.recipientId === state.humanPlayerId)!;
+    const c = clean.privateReports.find((r) => r.recipientId === state.humanPlayerId)!;
+    expect(g.body).toContain('KORUPTOR !');
+    expect(g.body.toLowerCase()).not.toContain('fitnah');
+    expect(c.body).toContain('BERSIH ✓');
+    expect(guilty.currentMemo?.framedLeadPlayerId ?? null).toBeNull();
+  });
+
+  it('mention helper matches #1 but not #10', () => {
+    expect(isMentioningPlayer('#1 sus', 1, 'Darwin')).toBe(true);
+    expect(isMentioningPlayer('#1?', 1, 'Darwin')).toBe(true);
+    expect(isMentioningPlayer('#10 aman', 1, 'Darwin')).toBe(false);
+    expect(isMentioningPlayer('hai darwin', 1, 'Darwin Nicolas')).toBe(true);
   });
 });

@@ -35,6 +35,16 @@ export function generateBotNightAction(
     return { actorId: bot.id, roleId: bot.roleId, fraudSchemeId: chosen.id };
   }
 
+  if (bot.roleId === 'orang_dalam') {
+    const prev = state.players.find((p) => p.id === state.orangDalamTargetId && p.isAlive);
+    if (prev && prev.id !== bot.id) {
+      return { actorId: bot.id, roleId: bot.roleId, targetId: prev.id };
+    }
+    const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
+    const target = whiteTargets.length > 0 ? pickRandom(whiteTargets, rng) : pickRandom(aliveOthers, rng);
+    return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
+  }
+
   if (bot.roleId === 'pemalsu_ttd') {
     const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
     const target = whiteTargets.length > 0 ? pickRandom(whiteTargets, rng) : pickRandom(aliveOthers, rng);
