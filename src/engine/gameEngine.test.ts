@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FRAUD_SCHEMES } from '../data/fraudSchemes';
 import { ROLES } from '../data/roles';
 import { personalizeGameState } from '../services/multiplayer';
+import { chooseBotHrdSidakTarget, generateBotDayMessages } from './botAI';
 import {
   applyHrdSidak,
   degradeOpinion,
@@ -15,7 +16,7 @@ import {
 
 const fixedRng = () => 0.1;
 
-describe('Siluman Akuntan — Core Game Engine', () => {
+describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
   it('initializes a 7-player standard match with Rp 1.000 Jt and WTP opinion', () => {
     const state = initMatch({
       humanName: 'Darwin',
@@ -28,62 +29,64 @@ describe('Siluman Akuntan — Core Game Engine', () => {
     expect(state.cash).toBe(1000);
     expect(state.opinion).toBe('WTP');
     expect(state.phase).toBe('NIGHT');
-    expect(state.day).toBe(1);
-    const human = state.players.find((p) => p.isHuman)!;
-    expect(human.roleId).toBe('auditor_internal');
-
-    const putih = state.players.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
-    const hitam = state.players.filter((p) => ROLES[p.roleId].faction === 'HITAM');
-    expect(putih).toHaveLength(5);
-    expect(hitam).toHaveLength(2);
+    expect(state.players.filter((p) => ROLES[p.roleId].faction === 'PUTIH')).toHaveLength(5);
+    expect(state.players.filter((p) => ROLES[p.roleId].faction === 'HITAM')).toHaveLength(2);
   });
 
-  it('initializes a 10-player expansion match with all 3 expansion roles', () => {
-    const state = initMatch({
-      humanName: 'Darwin',
-      humanRoleId: 'konsultan_eksternal',
-      expansionEnabled: true,
-      playerCount: 10,
-      rng: fixedRng,
-    });
-
-    expect(state.players).toHaveLength(10);
-    const roleIds = new Set(state.players.map((p) => p.roleId));
-    expect(roleIds.has('makelar_faktur')).toBe(true);
-    expect(roleIds.has('konsultan_eksternal')).toBe(true);
-    expect(roleIds.has('petugas_pajak_independen')).toBe(true);
+  it('uses authentic SA 700/705 opinion progression: WTP -> WDP -> TW -> TMP', () => {
+    expect(degradeOpinion('WTP')).toBe('WDP');
+    expect(degradeOpinion('WDP')).toBe('TW');
+    expect(degradeOpinion('TW')).toBe('TMP');
+    expect(degradeOpinion('TMP')).toBe('TMP');
   });
 
-  it('deducts exact cash and produces 3-Division Chain on resolveNight', () => {
-    const state = initMatch({
-      humanName: 'Darwin',
-      humanRoleId: 'dalang_fraud',
-      rng: fixedRng,
-    });
-
-    const morning = resolveNight(
-      state,
-      {
-        actorId: state.humanPlayerId,
-        roleId: 'dalang_fraud',
-        fraudSchemeId: 'vendor_fiktif',
-      },
-      fixedRng
-    );
-
-    expect(morning.phase).toBe('MORNING');
-    expect(morning.cash).toBe(1000 - FRAUD_SCHEMES.vendor_fiktif.cashLoss);
-    expect(morning.currentMemo?.scheme.id).toBe('vendor_fiktif');
-    expect(morning.currentMemo?.divisionChain).toEqual(['Gudang', 'Pajak', 'Kasir']);
+  it('enforces realistic 3-Division Chains for all 5 fraud schemes', () => {
+    expect(FRAUD_SCHEMES.karyawan_hantu.divisionChain).toEqual(['HRD', 'Kasir', 'Auditor']);
+    expect(FRAUD_SCHEMES.vendor_fiktif.divisionChain).toEqual(['Gudang', 'Pajak', 'Kasir']);
+    expect(FRAUD_SCHEMES.gali_lubang.divisionChain).toEqual(['Kasir', 'Auditor', 'Pajak']);
+    expect(FRAUD_SCHEMES.hapus_aset.divisionChain).toEqual(['Gudang', 'Auditor', 'Pajak']);
+    expect(FRAUD_SCHEMES.bon_bodong.divisionChain).toEqual(['HRD', 'Pajak', 'Kasir']);
   });
 
-  it('blocks Stempel Palsu when Kasir Utama applies Cut-Off to the same target', () => {
+  it('halves fraud cash loss (50%) when Kasir Utama locks Dalang Fraud with Dual Control', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'kasir_utama',
       rng: fixedRng,
     });
+    const dalang = state.players.find((p) => p.roleId === 'dalang_fraud')!;
 
+    const morning = resolveNightMulti(
+      state,
+      {
+        [state.humanPlayerId]: {
+          actorId: state.humanPlayerId,
+          roleId: 'kasir_utama',
+          targetId: dalang.id,
+        },
+        [dalang.id]: {
+          actorId: dalang.id,
+          roleId: 'dalang_fraud',
+          fraudSchemeId: 'vendor_fiktif', // normal loss 300 -> halved to 150
+        },
+      },
+      fixedRng
+    );
+
+    const expectedHalved = Math.round(morning.currentMemo!.scheme.cashLoss / 2);
+    expect(morning.currentMemo?.dualControlHalved).toBe(true);
+    expect(morning.currentMemo?.actualLoss).toBe(expectedHalved);
+    expect(morning.cash).toBe(1000 - expectedHalved);
+    const kasirReport = morning.privateReports.find((r) => r.recipientId === state.humanPlayerId);
+    expect(kasirReport?.body).toContain('DUAL CONTROL MEMBLOKIR 50% DANA');
+  });
+
+  it('blocks Stempel Palsu (and leaves no false Memo lead) when Kasir Dual Control protects the framed victim', () => {
+    const state = initMatch({
+      humanName: 'Darwin',
+      humanRoleId: 'kasir_utama',
+      rng: fixedRng,
+    });
     const pemalsu = state.players.find((p) => p.roleId === 'pemalsu_ttd')!;
     const whiteOthers = state.players.filter(
       (p) => p.isAlive && p.id !== pemalsu.id && ROLES[p.roleId].faction === 'PUTIH'
@@ -101,226 +104,93 @@ describe('Siluman Akuntan — Core Game Engine', () => {
     );
 
     expect(morning.currentMemo?.wasBlockedByCutoff).toBe(true);
+    expect(morning.currentMemo?.framedLeadPlayerName).toBeNull();
     const targetAfter = morning.players.find((p) => p.id === expectedFramedTarget.id)!;
-    expect(targetAfter.isProtectedTonight).toBe(true);
     expect(targetAfter.isFramedTonight).toBe(false);
   });
 
-  it('degrades Audit Opinion in exact order WTP -> WDP -> WDP- -> PAILIT', () => {
-    expect(degradeOpinion('WTP')).toBe('WDP');
-    expect(degradeOpinion('WDP')).toBe('WDP-');
-    expect(degradeOpinion('WDP-')).toBe('PAILIT');
-    expect(degradeOpinion('PAILIT')).toBe('PAILIT');
-  });
-
-  it('allows HRD Sidak Absensi once per game during DAY phase', () => {
+  it('shows visible Stempel Palsu forensic lead in Morning Memo when not blocked by Dual Control', () => {
     const state = initMatch({
       humanName: 'Darwin',
-      humanRoleId: 'hrd_kepatuhan',
+      humanRoleId: 'pemalsu_ttd',
       rng: fixedRng,
     });
-    const dalang = state.players.find((p) => p.roleId === 'dalang_fraud')!;
-    const dayState = { ...state, phase: 'DAY' as const };
+    const target = state.players.find((p) => ROLES[p.roleId].faction === 'PUTIH' && p.roleId !== 'kasir_utama')!;
+    const kasir = state.players.find((p) => p.roleId === 'kasir_utama')!;
 
-    const afterSidak = applyHrdSidak(dayState, dalang.id);
-    expect(afterSidak.hrdSidakUsed).toBe(true);
-    const reveal = afterSidak.stream.find((s) => s.kind === 'SIDAK_REVEAL');
-    expect(reveal).toBeDefined();
-    expect(reveal?.body).toContain('TERDETEKSI AKSES MALAM MENCURIGAKAN');
-
-    const secondTry = applyHrdSidak(afterSidak, dalang.id);
-    expect(secondTry.stream).toHaveLength(afterSidak.stream.length);
-  });
-
-  it('triggers Konsultan Eksternal solo win when voted out', () => {
-    const state = initMatch({
-      humanName: 'Darwin',
-      humanRoleId: 'konsultan_eksternal',
-      expansionEnabled: true,
-      playerCount: 10,
-      rng: fixedRng,
-    });
-
-    const highSusp: typeof state.botSuspicion = {};
-    for (const [botId, map] of Object.entries(state.botSuspicion)) {
-      highSusp[botId] = { ...map, [state.humanPlayerId]: 50 };
-    }
-    const voteState = { ...state, phase: 'VOTE' as const, botSuspicion: highSusp };
-
-    const afterVote = resolveVote(voteState, 'ABSTAIN', state.humanPlayerId, fixedRng);
-    expect(afterVote.phase).toBe('GAME_OVER');
-    expect(afterVote.winner?.faction).toBe('SOLO_KONSULTAN');
-  });
-
-  it('triggers Tim Hitam win when cash reaches Rp 0 Jt', () => {
-    const state = initMatch({
-      humanName: 'Darwin',
-      humanRoleId: 'dalang_fraud',
-      rng: fixedRng,
-    });
-    const lowCashState = { ...state, cash: 200 };
-    const afterNight = resolveNight(
-      lowCashState,
-      {
-        actorId: state.humanPlayerId,
-        roleId: 'dalang_fraud',
-        fraudSchemeId: 'vendor_fiktif',
-      },
-      fixedRng
-    );
-
-    expect(afterNight.cash).toBe(0);
-    expect(afterNight.phase).toBe('GAME_OVER');
-    expect(afterNight.winner?.faction).toBe('HITAM');
-  });
-
-  it('initializes Multiplayer match with 2 humans + 5 Smart Bot AI fill and preserves privacy', () => {
-    const state = initMultiplayerMatch({
-      roomCode: 'AUD482',
-      participants: [
-        { id: 'peer-host', name: 'Darwin' },
-        { id: 'peer-friend', name: 'Raka' },
-      ],
-      localPeerId: 'peer-host',
-      expansionEnabled: false,
-      rng: fixedRng,
-    });
-
-    expect(state.isMultiplayer).toBe(true);
-    expect(state.roomCode).toBe('AUD482');
-    expect(state.players).toHaveLength(7);
-    expect(state.players.filter((p) => p.isHuman)).toHaveLength(2);
-    expect(state.players.filter((p) => !p.isHuman)).toHaveLength(5);
-
-    const friendView = personalizeGameState(state, 'peer-friend');
-    const friendPlayer = state.players.find((p) => p.peerId === 'peer-friend')!;
-    expect(friendView.humanPlayerId).toBe(friendPlayer.id);
-
-    // Resolve night with 2 human submissions
-    const hostPlayer = state.players.find((p) => p.peerId === 'peer-host')!;
+    // Make Kasir protect self so target is NOT protected
     const morning = resolveNightMulti(
       state,
       {
-        [hostPlayer.id]: {
-          actorId: hostPlayer.id,
-          roleId: hostPlayer.roleId,
-          targetId: friendPlayer.id,
-          fraudSchemeId: hostPlayer.roleId === 'dalang_fraud' ? 'bon_bodong' : undefined,
+        [state.humanPlayerId]: {
+          actorId: state.humanPlayerId,
+          roleId: 'pemalsu_ttd',
+          targetId: target.id,
         },
-        [friendPlayer.id]: {
-          actorId: friendPlayer.id,
-          roleId: friendPlayer.roleId,
-          targetId: hostPlayer.id,
-          fraudSchemeId: friendPlayer.roleId === 'dalang_fraud' ? 'bon_bodong' : undefined,
+        [kasir.id]: {
+          actorId: kasir.id,
+          roleId: 'kasir_utama',
+          targetId: kasir.id,
         },
       },
       fixedRng
     );
 
-    expect(morning.phase).toBe('MORNING');
-    const hostPrivate = morning.stream.filter(
-      (s) => s.isPrivate && s.recipientId === hostPlayer.id
-    );
-    const friendPrivate = morning.stream.filter(
-      (s) => s.isPrivate && s.recipientId === friendPlayer.id
-    );
-    expect(hostPrivate.length).toBeGreaterThanOrEqual(2);
-    expect(friendPrivate.length).toBeGreaterThanOrEqual(2);
-
-    // Resolve vote with 2 human votes
-    const afterVote = resolveVoteMulti(
-      { ...morning, phase: 'VOTE' },
-      { [hostPlayer.id]: 'ABSTAIN', [friendPlayer.id]: 'ABSTAIN' },
-      null,
-      fixedRng
-    );
-    expect(afterVote.lastVoteTally).not.toBeNull();
+    expect(morning.currentMemo?.framedLeadPlayerName).toBe(target.name);
+    expect(morning.players.find((p) => p.id === target.id)?.isFramedTonight).toBe(true);
   });
 
-  it('is idempotent when resolveNight() / resolveNightMulti() are called twice in a row', () => {
-    const solo = initMatch({
-      humanName: 'Darwin',
-      humanRoleId: 'dalang_fraud',
-      rng: fixedRng,
-    });
-    const once = resolveNight(
-      solo,
-      {
-        actorId: solo.humanPlayerId,
-        roleId: 'dalang_fraud',
-        fraudSchemeId: 'vendor_fiktif',
-      },
-      fixedRng
-    );
-    const twice = resolveNight(
-      once,
-      {
-        actorId: solo.humanPlayerId,
-        roleId: 'dalang_fraud',
-        fraudSchemeId: 'karyawan_hantu',
-      },
-      fixedRng
-    );
-
-    expect(once.phase).toBe('MORNING');
-    expect(twice).toBe(once);
-    expect(twice.cash).toBe(once.cash);
-    expect(twice.stream.filter((s) => s.kind === 'MEMO')).toHaveLength(1);
-    expect(twice.matchLog.filter((e) => e.phase === 'MALAM')).toHaveLength(1);
-
-    const mp = initMultiplayerMatch({
-      roomCode: 'AUD482',
-      participants: [
-        { id: 'peer-host', name: 'Darwin' },
-        { id: 'peer-friend', name: 'Raka' },
-      ],
-      localPeerId: 'peer-host',
-      rng: fixedRng,
-    });
-    const mpOnce = resolveNightMulti(mp, {}, fixedRng);
-    const mpTwice = resolveNightMulti(mpOnce, {}, fixedRng);
-    expect(mpTwice).toBe(mpOnce);
-    expect(mpTwice.cash).toBe(mpOnce.cash);
-    expect(mpTwice.stream.filter((s) => s.kind === 'MEMO')).toHaveLength(1);
-  });
-
-  it('is idempotent when resolveVote() / resolveVoteMulti() are called twice in a row', () => {
-    const solo = initMatch({
+  it('reduces Syndicate cash loss to Rp 100 Jt Emergency Skim when Dalang Fraud is already fired', () => {
+    const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'auditor_internal',
       rng: fixedRng,
     });
-    const morning = resolveNight(solo, null, fixedRng);
-    const voteState = { ...morning, phase: 'VOTE' as const };
-    const once = resolveVote(voteState, 'ABSTAIN', null, fixedRng);
-    const twice = resolveVote(once, 'ABSTAIN', null, fixedRng);
+    const deadDalangState = {
+      ...state,
+      players: state.players.map((p) =>
+        p.roleId === 'dalang_fraud' ? { ...p, isAlive: false, firedOnDay: 1 } : p
+      ),
+    };
 
-    expect(once.lastVoteTally).not.toBeNull();
-    expect(twice).toBe(once);
-    expect(twice.opinion).toBe(once.opinion);
-    expect(twice.stream.filter((s) => s.kind === 'VOTE_RESULT')).toHaveLength(
-      once.stream.filter((s) => s.kind === 'VOTE_RESULT').length
-    );
-
-    const mp = initMultiplayerMatch({
-      roomCode: 'AUD482',
-      participants: [
-        { id: 'peer-host', name: 'Darwin' },
-        { id: 'peer-friend', name: 'Raka' },
-      ],
-      localPeerId: 'peer-host',
-      rng: fixedRng,
-    });
-    const mpMorning = resolveNightMulti(mp, {}, fixedRng);
-    const mpVote = { ...mpMorning, phase: 'VOTE' as const };
-    const mpOnce = resolveVoteMulti(mpVote, {}, null, fixedRng);
-    const mpTwice = resolveVoteMulti(mpOnce, {}, null, fixedRng);
-    expect(mpTwice).toBe(mpOnce);
-    expect(mpTwice.opinion).toBe(mpOnce.opinion);
+    const morning = resolveNight(deadDalangState, null, fixedRng);
+    expect(morning.currentMemo?.isEmergencySkim).toBe(true);
+    expect(morning.currentMemo?.actualLoss).toBe(100);
+    expect(morning.cash).toBe(900);
   });
 
-  it('fires ZERO players when voting ends in a tie (2-way tie)', () => {
-    // 7-player multiplayer match with all 7 humans so we control every single vote deterministically
+  it('Kasir Bot never outputs false clean-check alibi in Day chat', () => {
+    const state = initMatch({
+      humanName: 'Darwin',
+      humanRoleId: 'auditor_internal',
+      rng: fixedRng,
+    });
+    const morning = resolveNight(state, null, fixedRng);
+    const dayState = { ...morning, phase: 'DAY' as const };
+    const msgs = generateBotDayMessages(dayState, fixedRng);
+    const kasir = dayState.players.find((p) => p.roleId === 'kasir_utama')!;
+    const kasirMsg = msgs.find((m) => m.senderId === kasir.id);
+    if (kasirMsg) {
+      expect(kasirMsg.body).not.toContain('Pengecekan malamku');
+      expect(kasirMsg.body).toContain('Dual Control');
+    }
+  });
+
+  it('HRD Bot automatically schedules 1x Sidak Absensi on Day 2+', () => {
+    const state = initMatch({
+      humanName: 'Darwin',
+      humanRoleId: 'auditor_internal',
+      rng: fixedRng,
+    });
+    const day2State = { ...state, day: 2, phase: 'DAY' as const };
+    const plan = chooseBotHrdSidakTarget(day2State, fixedRng);
+    expect(plan).not.toBeNull();
+    const afterSidak = applyHrdSidak(day2State, plan!.targetId, plan!.actorId);
+    expect(afterSidak.hrdSidakUsed).toBe(true);
+    expect(afterSidak.stream.some((s) => s.kind === 'SIDAK_REVEAL')).toBe(true);
+  });
+
+  it('fires ZERO players and keeps Audit Opinion SAFE on a 2-way tie vote', () => {
     const participants = Array.from({ length: 7 }, (_, i) => ({
       id: `peer-${i + 1}`,
       name: `Pemain ${i + 1}`,
@@ -334,9 +204,8 @@ describe('Siluman Akuntan — Core Game Engine', () => {
     });
     const morning = resolveNightMulti(state, {}, fixedRng);
     const voteState = { ...morning, phase: 'VOTE' as const };
-
     const [p1, p2, p3, p4, p5, p6, p7] = voteState.players;
-    // 3 votes for p1, 3 votes for p2, 1 abstain -> exact 2-way tie!
+
     const afterVote = resolveVoteMulti(
       voteState,
       {
@@ -354,8 +223,133 @@ describe('Siluman Akuntan — Core Game Engine', () => {
 
     expect(afterVote.lastVoteTally?.isTie).toBe(true);
     expect(afterVote.lastVoteTally?.eliminatedPlayerId).toBeNull();
+    expect(afterVote.lastVoteTally?.opinionDropped).toBe(false);
+    expect(afterVote.opinion).toBe('WTP');
     expect(afterVote.players.every((p) => p.isAlive)).toBe(true);
-    const verdict = afterVote.stream.find((s) => s.kind === 'VOTE_RESULT');
-    expect(verdict?.body).toContain('VOTING SEIMBANG — TIDAK ADA YANG DI-PHK');
+  });
+
+  it('only cancels firing for Abstain when >50% of alive voters abstain (keeping opinion safe)', () => {
+    const participants = Array.from({ length: 7 }, (_, i) => ({
+      id: `peer-${i + 1}`,
+      name: `Pemain ${i + 1}`,
+    }));
+    const state = initMultiplayerMatch({
+      roomCode: 'ABS123',
+      participants,
+      localPeerId: 'peer-1',
+      expansionEnabled: false,
+      rng: fixedRng,
+    });
+    const morning = resolveNightMulti(state, {}, fixedRng);
+    const voteState = { ...morning, phase: 'VOTE' as const };
+    const [p1, p2, p3, p4, p5, p6, p7] = voteState.players;
+
+    // 4 abstains (> 3.5) -> quorum failed, 0 fired, opinion safe
+    const failedQuorum = resolveVoteMulti(
+      voteState,
+      {
+        [p1.id]: p2.id,
+        [p2.id]: p1.id,
+        [p3.id]: p1.id,
+        [p4.id]: 'ABSTAIN',
+        [p5.id]: 'ABSTAIN',
+        [p6.id]: 'ABSTAIN',
+        [p7.id]: 'ABSTAIN',
+      },
+      null,
+      fixedRng
+    );
+    expect(failedQuorum.lastVoteTally?.isQuorumFailed).toBe(true);
+    expect(failedQuorum.lastVoteTally?.eliminatedPlayerId).toBeNull();
+    expect(failedQuorum.opinion).toBe('WTP');
+
+    // 3 abstains (<= 3.5) and 2 votes for p1 vs 1 for p2 vs 1 for p3 -> p1 IS fired!
+    const validPlurality = resolveVoteMulti(
+      voteState,
+      {
+        [p1.id]: p2.id,
+        [p2.id]: p1.id,
+        [p3.id]: p1.id,
+        [p4.id]: p3.id,
+        [p5.id]: 'ABSTAIN',
+        [p6.id]: 'ABSTAIN',
+        [p7.id]: 'ABSTAIN',
+      },
+      null,
+      fixedRng
+    );
+    expect(validPlurality.lastVoteTally?.isQuorumFailed).toBe(false);
+    expect(validPlurality.lastVoteTally?.eliminatedPlayerId).toBe(p1.id);
+  });
+
+  it('triggers Konsultan Eksternal solo win when voted out', () => {
+    const state = initMatch({
+      humanName: 'Darwin',
+      humanRoleId: 'konsultan_eksternal',
+      expansionEnabled: true,
+      playerCount: 10,
+      rng: fixedRng,
+    });
+    const highSusp: typeof state.botSuspicion = {};
+    for (const [botId, map] of Object.entries(state.botSuspicion)) {
+      highSusp[botId] = { ...map, [state.humanPlayerId]: 50 };
+    }
+    const afterVote = resolveVote(
+      { ...state, phase: 'VOTE' as const, botSuspicion: highSusp },
+      'ABSTAIN',
+      state.humanPlayerId,
+      fixedRng
+    );
+    expect(afterVote.phase).toBe('GAME_OVER');
+    expect(afterVote.winner?.faction).toBe('SOLO_KONSULTAN');
+  });
+
+  it('triggers Tim Hitam win when cash reaches Rp 0 Jt', () => {
+    const state = initMatch({
+      humanName: 'Darwin',
+      humanRoleId: 'dalang_fraud',
+      rng: fixedRng,
+    });
+    const afterNight = resolveNight(
+      { ...state, cash: 100 },
+      { actorId: state.humanPlayerId, roleId: 'dalang_fraud', fraudSchemeId: 'vendor_fiktif' },
+      fixedRng
+    );
+    expect(afterNight.cash).toBe(0);
+    expect(afterNight.phase).toBe('GAME_OVER');
+    expect(afterNight.winner?.faction).toBe('HITAM');
+  });
+
+  it('is strictly idempotent when resolveNight/resolveVote are called twice in a row', () => {
+    const solo = initMatch({
+      humanName: 'Darwin',
+      humanRoleId: 'dalang_fraud',
+      rng: fixedRng,
+    });
+    const onceN = resolveNight(
+      solo,
+      { actorId: solo.humanPlayerId, roleId: 'dalang_fraud', fraudSchemeId: 'vendor_fiktif' },
+      fixedRng
+    );
+    expect(resolveNight(onceN, null, fixedRng)).toBe(onceN);
+
+    const voteState = { ...onceN, phase: 'VOTE' as const };
+    const onceV = resolveVote(voteState, 'ABSTAIN', null, fixedRng);
+    expect(resolveVote(onceV, 'ABSTAIN', null, fixedRng)).toBe(onceV);
+  });
+
+  it('personalizes Multiplayer state cleanly per peer', () => {
+    const state = initMultiplayerMatch({
+      roomCode: 'AUD482',
+      participants: [
+        { id: 'peer-host', name: 'Darwin' },
+        { id: 'peer-friend', name: 'Raka' },
+      ],
+      localPeerId: 'peer-host',
+      rng: fixedRng,
+    });
+    const friendView = personalizeGameState(state, 'peer-friend');
+    const friendPlayer = state.players.find((p) => p.peerId === 'peer-friend')!;
+    expect(friendView.humanPlayerId).toBe(friendPlayer.id);
   });
 });

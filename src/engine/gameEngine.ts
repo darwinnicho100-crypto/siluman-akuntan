@@ -1,5 +1,5 @@
 import { BOT_PROFILES } from '../data/botNames';
-import { FRAUD_SCHEMES } from '../data/fraudSchemes';
+import { EMERGENCY_SKIM_SCHEME, FRAUD_SCHEMES } from '../data/fraudSchemes';
 import { getActiveRoleIds, ROLES } from '../data/roles';
 import {
   AuditOpinion,
@@ -22,7 +22,8 @@ import {
   RngFn,
 } from './botAI';
 
-const OPINION_ORDER: AuditOpinion[] = ['WTP', 'WDP', 'WDP-', 'PAILIT'];
+/** Standar Audit SA 700 / SA 705 */
+const OPINION_ORDER: AuditOpinion[] = ['WTP', 'WDP', 'TW', 'TMP'];
 
 const HUMAN_AVATAR_COLORS = [
   '#d97706',
@@ -39,7 +40,7 @@ const HUMAN_AVATAR_COLORS = [
 
 export function degradeOpinion(current: AuditOpinion): AuditOpinion {
   const idx = OPINION_ORDER.indexOf(current);
-  if (idx < 0 || idx >= OPINION_ORDER.length - 1) return 'PAILIT';
+  if (idx < 0 || idx >= OPINION_ORDER.length - 1) return 'TMP';
   return OPINION_ORDER[idx + 1];
 }
 
@@ -77,7 +78,7 @@ export interface InitMatchOptions {
 }
 
 export interface MultiplayerParticipantInput {
-  id: string; // peerId
+  id: string;
   name: string;
 }
 
@@ -222,16 +223,13 @@ function buildInitialState(args: {
       phase: 'NIGHT',
       kind: 'SYSTEM',
       title: isMultiplayer
-        ? `SIDANG AUDIT MULTIPLAYER • ROOM ${roomCode}`
-        : 'SIDANG AUDIT FORENSIK DIMULAI',
-      body: `Kas awal Rp 1.000 Jt • Opini Audit WTP • ${playerCount} kursi aktif (${
-        players.filter((p) => p.isHuman).length
-      } pemain, ${players.filter((p) => !p.isHuman).length} Bot AI).`,
+        ? `SIDANG KOMITE AUDIT • ROOM ${roomCode}`
+        : 'SIDANG KOMITE AUDIT DIMULAI',
+      body: `Kas Rp 1.000 Jt • Opini WTP • ${playerCount} kursi aktif.`,
       timestamp: nowTime(),
     },
   ];
 
-  // Add private identity + syndicate partner messages for each human player
   for (const hp of players.filter((p) => p.isHuman)) {
     const roleDef = ROLES[hp.roleId];
     introItems.push({
@@ -242,13 +240,13 @@ function buildInitialState(args: {
       recipientId: hp.id,
       isPrivate: true,
       title: 'IDENTITAS RAHASIA KAMU',
-      body: `Jabatan: ${roleDef.name} (${
+      body: `${roleDef.name} (${
         roleDef.faction === 'PUTIH'
           ? 'Tim Putih'
           : roleDef.faction === 'HITAM'
           ? 'Sindikat Gelap'
           : 'Netral Solo'
-      }) — Ability: ${roleDef.abilityName}.`,
+      }) — ${roleDef.abilityName}.`,
       timestamp: nowTime(),
     });
 
@@ -265,7 +263,7 @@ function buildInitialState(args: {
           recipientId: hp.id,
           isPrivate: true,
           title: 'SALURAN RAHASIA SINDIKAT',
-          body: `Rekan Sindikat Gelap kamu: ${partners.join(', ')}. Jaga alibi kalian!`,
+          body: `Rekan Sindikat Gelap: ${partners.join(', ')}.`,
           timestamp: nowTime(),
         });
       }
@@ -276,7 +274,7 @@ function buildInitialState(args: {
     {
       day: 1,
       phase: 'MULAI',
-      text: `Pertandingan ${isMultiplayer ? `Multiplayer (Room ${roomCode})` : 'Solo Playtest'} dimulai (${playerCount} pemain).`,
+      text: `Pertandingan ${isMultiplayer ? `Multiplayer (Room ${roomCode})` : 'Solo'} dimulai (${playerCount} pemain).`,
     },
   ];
 
@@ -315,7 +313,7 @@ export function checkWinCondition(
     return {
       faction: 'SOLO_KONSULTAN',
       title: 'KONSULTAN EKSTERNAL MENANG SOLO!',
-      reason: `${justEliminated.name} berhasil memancing forum mem-PHK dirinya dan kabur membawa pesangon besar!`,
+      reason: `${justEliminated.name} berhasil diputus PHK oleh Komite Audit dan kabur membawa pesangon besar!`,
       winnerPlayerIds: [justEliminated.id],
     };
   }
@@ -330,7 +328,7 @@ export function checkWinCondition(
     baseWinner = {
       faction: 'PUTIH',
       title: 'TIM PUTIH MENANG — SINDIKAT DIBERSIHKAN!',
-      reason: 'Seluruh anggota Sindikat Gelap berhasil di-PHK sebelum perusahaan bangkrut.',
+      reason: 'Seluruh anggota Sindikat Gelap berhasil di-PHK oleh Komite Audit.',
       winnerPlayerIds: state.players
         .filter((p) => ROLES[p.roleId].faction === 'PUTIH')
         .map((p) => p.id),
@@ -344,11 +342,11 @@ export function checkWinCondition(
         .filter((p) => ROLES[p.roleId].faction === 'HITAM')
         .map((p) => p.id),
     };
-  } else if (state.opinion === 'PAILIT') {
+  } else if (state.opinion === 'TMP') {
     baseWinner = {
       faction: 'HITAM',
-      title: 'SINDIKAT GELAP MENANG — OPINI PAILIT!',
-      reason: 'Opini audit perusahaan jatuh ke status PAILIT akibat kesalahan PHK / kebuntuan sidang.',
+      title: 'SINDIKAT GELAP MENANG — OPINI TMP (DISCLAIMER)!',
+      reason: 'Opini audit jatuh ke TMP (Tidak Menyatakan Pendapat) akibat rentetan salah PHK — krisis tata kelola total.',
       winnerPlayerIds: state.players
         .filter((p) => ROLES[p.roleId].faction === 'HITAM')
         .map((p) => p.id),
@@ -381,7 +379,7 @@ export function checkWinCondition(
     return {
       faction: 'SOLO_PAJAK',
       title: 'PETUGAS PAJAK INDEPENDEN MENANG SOLO!',
-      reason: `${independentTax.name} tepat menebak ${dalang.name} sebagai Dalang Fraud saat tutup buku dan merebut kemenangan solo!`,
+      reason: `${independentTax.name} tepat menebak ${dalang.name} sebagai Dalang Fraud saat tutup buku!`,
       winnerPlayerIds: [independentTax.id],
     };
   }
@@ -389,9 +387,6 @@ export function checkWinCondition(
   return baseWinner;
 }
 
-/**
- * Resolves Night for Solo mode (single human submission) by delegating to resolveNightMulti.
- */
 export function resolveNight(
   state: GameState,
   humanSubmission: NightActionSubmission | null,
@@ -404,16 +399,12 @@ export function resolveNight(
   return resolveNightMulti(state, submissions, rng);
 }
 
-/**
- * Resolves Night for both Solo and Multiplayer (multiple human submissions + Smart Bot AI).
- */
 export function resolveNightMulti(
   state: GameState,
   humanSubmissionsByPlayerId: Record<string, NightActionSubmission>,
   rng: RngFn = Math.random
 ): GameState {
-  // Idempotency: a second call (double-click / duplicate event) must not re-deduct cash
-  // or append another memo once this night has already been resolved.
+  // Idempotency guard
   if (state.phase !== 'NIGHT') return state;
   if (state.nightActionsHistory[state.day]) return state;
 
@@ -423,49 +414,52 @@ export function resolveNightMulti(
     if (!player.isAlive) continue;
     if (player.isHuman) {
       const sub = humanSubmissionsByPlayerId[player.id];
-      if (sub) {
-        actions.push(sub);
-      } else {
-        // Fallback if a human was AFK and Host forced continue
-        actions.push(generateBotNightAction(player, state, rng));
-      }
+      actions.push(sub ?? generateBotNightAction(player, state, rng));
     } else {
       actions.push(generateBotNightAction(player, state, rng));
     }
   }
 
+  // 1. Check if Dalang Fraud is alive; if dead, remaining syndicate can only execute Emergency Skim (-Rp 100 Jt)
+  const dalangPlayer = state.players.find((p) => p.roleId === 'dalang_fraud');
+  const dalangAlive = Boolean(dalangPlayer?.isAlive);
   const dalangAction = actions.find((a) => a.fraudSchemeId);
-  const schemeId: FraudSchemeId =
-    dalangAction?.fraudSchemeId ?? chooseSyndicateFallbackScheme(state, rng);
-  const scheme = FRAUD_SCHEMES[schemeId];
 
+  let isEmergencySkim = false;
+  let scheme = EMERGENCY_SKIM_SCHEME;
+  if (dalangAlive) {
+    const schemeId: FraudSchemeId =
+      dalangAction?.fraudSchemeId ?? chooseSyndicateFallbackScheme(state, rng);
+    scheme = FRAUD_SCHEMES[schemeId];
+  } else {
+    isEmergencySkim = true;
+    scheme = EMERGENCY_SKIM_SCHEME;
+  }
+
+  // 2. Kasir Utama Dual Control
   const kasirAction = actions.find((a) => a.roleId === 'kasir_utama');
   const protectedTargetId = kasirAction?.targetId ?? null;
+  const dualControlHalved = Boolean(
+    dalangAlive && dalangPlayer && protectedTargetId === dalangPlayer.id
+  );
 
+  // 3. Pemalsu Tanda Tangan Stempel Palsu
   const pemalsuAction = actions.find((a) => a.roleId === 'pemalsu_ttd');
   const rawFramedTargetId = pemalsuAction?.targetId ?? null;
   const framingBlocked = Boolean(rawFramedTargetId && rawFramedTargetId === protectedTargetId);
   const effectiveFramedTargetId = framingBlocked ? null : rawFramedTargetId;
 
+  // 4. Makelar Faktur Bodong censor
   const makelarAction = actions.find((a) => a.roleId === 'makelar_faktur');
   const censoredTargetId = makelarAction?.targetId ?? null;
 
+  // 5. Petugas Pajak Independen guess
   const taxIndepAction = actions.find((a) => a.roleId === 'petugas_pajak_independen');
   const updatedTaxGuess = taxIndepAction?.targetId ?? state.independentTaxGuessId;
 
-  const actualLoss = scheme.cashLoss;
+  // 6. Cash deduction (halved if Kasir Dual Control locked Dalang Fraud!)
+  const actualLoss = dualControlHalved ? Math.round(scheme.cashLoss / 2) : scheme.cashLoss;
   const newCash = Math.max(0, state.cash - actualLoss);
-
-  const memo: MorningMemo = {
-    day: state.day,
-    scheme,
-    actualLoss,
-    wasBlockedByCutoff: framingBlocked,
-    cutoffSavedNote: framingBlocked
-      ? 'Sistem mencatat upaya pemalsuan stempel malam tadi berhasil dicegah oleh prosedur Cut-Off Kas.'
-      : undefined,
-    divisionChain: scheme.divisionChain,
-  };
 
   const updatedPlayers = state.players.map((p) => ({
     ...p,
@@ -476,11 +470,44 @@ export function resolveNightMulti(
   }));
 
   const findPlayer = (id?: string | null) => updatedPlayers.find((p) => p.id === id);
+  const framedVictim = findPlayer(effectiveFramedTargetId);
 
+  const cutoffNotes: string[] = [];
+  if (dualControlHalved) {
+    cutoffNotes.push('Sebagian dana (50%) berhasil ditahan oleh Dual Control Kasir Utama!');
+  }
+  if (framingBlocked) {
+    cutoffNotes.push('Upaya pemalsuan stempel malam tadi digagalkan oleh Dual Control Kasir Utama.');
+  }
+
+  const memo: MorningMemo = {
+    day: state.day,
+    scheme,
+    actualLoss,
+    wasBlockedByCutoff: framingBlocked,
+    dualControlHalved,
+    isEmergencySkim,
+    framedLeadPlayerId: framedVictim?.id ?? null,
+    framedLeadPlayerName: framedVictim?.name ?? null,
+    cutoffSavedNote: cutoffNotes.length > 0 ? cutoffNotes.join(' ') : undefined,
+    divisionChain: scheme.divisionChain,
+  };
+
+  // 7. Generate Mechanically Distinct Private Reports & update Bot Suspicion
   const newReports: PrivateReport[] = [];
   const nextSuspicion: Record<string, Record<string, number>> = {};
   for (const [botId, map] of Object.entries(state.botSuspicion)) {
     nextSuspicion[botId] = { ...map };
+  }
+
+  // Subtle public forensic lead from Stempel Palsu nudges White bots' suspicion
+  if (framedVictim) {
+    for (const bot of updatedPlayers.filter((p) => !p.isHuman && p.isAlive)) {
+      if (ROLES[bot.roleId].faction === 'PUTIH' && bot.id !== framedVictim.id && nextSuspicion[bot.id]) {
+        nextSuspicion[bot.id][framedVictim.id] =
+          (nextSuspicion[bot.id][framedVictim.id] ?? 0) + 1.3;
+      }
+    }
   }
 
   for (const act of actions) {
@@ -491,65 +518,127 @@ export function resolveNightMulti(
 
     let report: PrivateReport | null = null;
 
-    if (
-      act.roleId === 'auditor_internal' ||
-      act.roleId === 'staff_pajak' ||
-      act.roleId === 'kepala_gudang' ||
-      act.roleId === 'hrd_kepatuhan'
-    ) {
-      if (target) {
-        const targetFaction = ROLES[target.roleId].faction;
-        const appearsGuilty = targetFaction === 'HITAM' || target.id === effectiveFramedTargetId;
+    if (act.roleId === 'auditor_internal' && target) {
+      const tRole = ROLES[target.roleId];
+      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
+      const inChain = tRole.divisionTag ? scheme.divisionChain.includes(tRole.divisionTag) : false;
+      const chainNote = inChain
+        ? 'Divisinya MASUK dalam Rantai 3 Divisi pagi ini.'
+        : 'Divisinya tidak terikat langsung pada Rantai 3 Divisi pagi ini.';
 
-        const skillLabel = ROLES[act.roleId].abilityName;
-        const rawBody = appearsGuilty
-          ? `Hasil ${skillLabel} pada ${target.name}: TERINDIKASI PENYIMPANGAN! Ditemukan jejak paraf/dokumen janggal (waspadai kemungkinan Stempel Palsu).`
-          : `Hasil ${skillLabel} pada ${target.name}: BERSIH. Tidak ditemukan kejanggalan pada berkas maupun akses malamnya.`;
+      const rawBody = appearsGuilty
+        ? `Vouching Otorisasi ${target.name}: TERINDIKASI PENYIMPANGAN! Ditemukan jejak otorisasi janggal (waspadai Stempel Palsu). ${chainNote}`
+        : `Vouching Otorisasi ${target.name}: BERSIH. Otorisasi dokumen normal. ${chainNote}`;
 
-        report = {
-          day: state.day,
-          recipientId: actor.id,
-          title: `Laporan Rahasia — ${skillLabel}`,
-          body: isCensored
-            ? `[DOKUMEN DISENSOR OLEH MAKELAR FAKTUR] Berkas hasil ${skillLabel} pada ${target.name} teracak dan tidak dapat dibaca pagi ini!`
-            : rawBody,
-          isSuspiciousResult: isCensored ? false : appearsGuilty,
-          isCensored,
-          targetName: target.name,
-        };
-
-        if (!actor.isHuman && !isCensored && nextSuspicion[actor.id]) {
-          nextSuspicion[actor.id][target.id] =
-            (nextSuspicion[actor.id][target.id] ?? 0) + (appearsGuilty ? 3.2 : -1.5);
-        }
-      }
-    } else if (act.roleId === 'kasir_utama') {
-      const targetName = target?.name ?? 'akun perusahaan';
-      const cutoffMsg = framingBlocked
-        ? `Cut-Off pada ${targetName} SUKSES menggagalkan upaya Stempel Palsu malam tadi!`
-        : `Akun ${targetName} berhasil dikunci (Cut-Off) sepanjang malam.`;
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Laporan Rahasia — Cut-Off & Mutasi Kas',
-        body: isCensored
-          ? `[DOKUMEN DISENSOR] Catatan mutasi kas pagi ini teracak oleh Makelar Faktur!`
-          : `${cutoffMsg} Pencairan mencurigakan tercatat pada ${scheme.expensePost} sebesar -Rp ${actualLoss} Jt.`,
+        title: 'Laporan Rahasia — Audit Jejak (Vouching)',
+        body: isCensored ? `[DISENSOR MAKELAR] Berkas vouching ${target.name} teracak!` : rawBody,
+        isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
+        targetId: target.id,
+        targetName: target.name,
+      };
+    } else if (act.roleId === 'staff_pajak' && target) {
+      const tRole = ROLES[target.roleId];
+      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
+      const docType =
+        scheme.id === 'karyawan_hantu' ? 'Slip PPh 21 & daftar payroll' : 'Faktur pajak, NPWP & kwitansi';
+      const rawBody = appearsGuilty
+        ? `Uji Faktur ${target.name}: TIDAK VALID! ${docType} mencurigakan (waspadai Stempel Palsu).`
+        : `Uji Faktur ${target.name}: SAH & COCOK. ${docType} sesuai pelaporan pajak.`;
+
+      report = {
+        day: state.day,
+        recipientId: actor.id,
+        title: 'Laporan Rahasia — Uji Faktur Pajak',
+        body: isCensored ? `[DISENSOR MAKELAR] Berkas faktur ${target.name} teracak!` : rawBody,
+        isSuspiciousResult: isCensored ? false : appearsGuilty,
+        isCensored,
+        targetId: target.id,
+        targetName: target.name,
+      };
+    } else if (act.roleId === 'kepala_gudang' && target) {
+      const tRole = ROLES[target.roleId];
+      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
+      const rawBody = appearsGuilty
+        ? `Opname Fisik ${target.name}: SELISIH FISIK DITEMUKAN! Berita acara stok/aset pada berkasnya janggal (waspadai Stempel Palsu).`
+        : `Opname Fisik ${target.name}: COCOK. Fisik stok & aset pada tanggung jawabnya sesuai kartu gudang.`;
+
+      report = {
+        day: state.day,
+        recipientId: actor.id,
+        title: 'Laporan Rahasia — Opname Fisik Aset',
+        body: isCensored ? `[DISENSOR MAKELAR] Kartu opname ${target.name} teracak!` : rawBody,
+        isSuspiciousResult: isCensored ? false : appearsGuilty,
+        isCensored,
+        targetId: target.id,
+        targetName: target.name,
+      };
+    } else if (act.roleId === 'hrd_kepatuhan' && target) {
+      const tRole = ROLES[target.roleId];
+      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
+      const rawBody = appearsGuilty
+        ? `Log Akses ERP ${target.name}: TERDETEKSI LOGIN JAM GELAP (01:30–02:15 WIB)! Waspadai kemungkinan akun ditempeli Stempel Palsu.`
+        : `Log Akses ERP ${target.name}: OFFLINE NORMAL. Tidak ada login di luar jam kantor.`;
+
+      report = {
+        day: state.day,
+        recipientId: actor.id,
+        title: 'Laporan Rahasia — Log Akses ERP',
+        body: isCensored ? `[DISENSOR MAKELAR] Log absensi ${target.name} teracak!` : rawBody,
+        isSuspiciousResult: isCensored ? false : appearsGuilty,
+        isCensored,
+        targetId: target.id,
+        targetName: target.name,
+      };
+    } else if (act.roleId === 'kasir_utama') {
+      const targetName = target?.name ?? 'akun perusahaan';
+      let dcStatus = `Dual Control mengunci akun ${targetName} sepanjang malam.`;
+      if (dualControlHalved) {
+        dcStatus = `DUAL CONTROL MEMBLOKIR 50% DANA! ${targetName} terdeteksi melakukan transfer gelap dan berhasil ditahan separuhnya!`;
+      } else if (framingBlocked) {
+        dcStatus = `Dual Control pada ${targetName} SUKSES menggagalkan upaya Stempel Palsu malam tadi!`;
+      }
+      report = {
+        day: state.day,
+        recipientId: actor.id,
+        title: 'Laporan Eksklusif Kasir — Dual Control & Mutasi',
+        body: isCensored
+          ? `[DISENSOR MAKELAR] Catatan mutasi rekening teracak!`
+          : `${dcStatus} Info Eksklusif: ${scheme.bankAccountDetail} (-Rp ${actualLoss} Jt).`,
+        isDualControl: true,
+        isSuspiciousResult: isCensored ? false : dualControlHalved,
+        isCensored,
+        targetId: target?.id,
         targetName: target?.name,
       };
+
+      // Update Kasir bot suspicion accurately!
+      if (!actor.isHuman && !isCensored && target && nextSuspicion[actor.id]) {
+        if (dualControlHalved) {
+          nextSuspicion[actor.id][target.id] = (nextSuspicion[actor.id][target.id] ?? 0) + 5.0;
+        } else if (framingBlocked) {
+          // Victim of framing is innocent White Team!
+          nextSuspicion[actor.id][target.id] = (nextSuspicion[actor.id][target.id] ?? 0) - 3.0;
+        }
+      }
     } else if (act.roleId === 'dalang_fraud') {
       const framedPlayer = findPlayer(rawFramedTargetId);
+      const halvingNote = dualControlHalved
+        ? ' Dual Control Kasir menahan 50% dana!'
+        : '';
       const frameNote = framedPlayer
         ? framingBlocked
-          ? `Namun Stempel Palsu pada ${framedPlayer.name} GAGAL karena di-Cut-Off Kasir!`
-          : `Stempel Palsu berhasil ditanam pada ${framedPlayer.name}.`
-        : 'Tidak ada Stempel Palsu yang ditanam malam ini.';
+          ? ` Stempel Palsu ke ${framedPlayer.name} GAGAL (Dual Control).`
+          : ` Stempel Palsu berhasil ditanam di berkas ${framedPlayer.name}.`
+        : '';
       report = {
         day: state.day,
         recipientId: actor.id,
         title: 'Laporan Sindikat — Jurnal Siluman',
-        body: `Skema ${scheme.name} sukses menguras Rp ${actualLoss} Jt. ${frameNote}`,
+        body: `Skema ${scheme.name} menguras Rp ${actualLoss} Jt.${halvingNote}${frameNote}`,
       };
     } else if (act.roleId === 'pemalsu_ttd') {
       report = {
@@ -558,8 +647,10 @@ export function resolveNightMulti(
         title: 'Laporan Sindikat — Stempel Palsu',
         body: target
           ? framingBlocked
-            ? `Upaya menanam Stempel Palsu pada ${target.name} DIGAGALKAN oleh Cut-Off Kasir Utama!`
-            : `Stempel Palsu sukses ditanam pada berkas ${target.name}. Ia akan tampak bersalah bila diaudit.`
+            ? `Stempel Palsu pada ${target.name} DIGAGALKAN oleh Dual Control Kasir!`
+            : `Stempel Palsu sukses ditanam pada ${target.name} (jejak muncul di Memo Pagi).${
+                isEmergencySkim ? ' Tanpa Dalang, hanya Penutupan Jejak Darurat (-Rp 100 Jt) yang berjalan.' : ''
+              }`
           : 'Tidak ada target Stempel Palsu malam ini.',
       };
     } else if (act.roleId === 'makelar_faktur') {
@@ -568,7 +659,7 @@ export function resolveNightMulti(
         recipientId: actor.id,
         title: 'Laporan Sindikat — Sensor Dokumen',
         body: target
-          ? `Laporan pagi milik ${target.name} berhasil kamu acak dan sensor!`
+          ? `Laporan pagi milik ${target.name} berhasil disensor!`
           : 'Tidak ada dokumen yang disensor malam ini.',
       };
     } else if (act.roleId === 'konsultan_eksternal') {
@@ -576,7 +667,7 @@ export function resolveNightMulti(
         day: state.day,
         recipientId: actor.id,
         title: 'Catatan Konsultan Eksternal',
-        body: `Targetmu: pancing forum sidang untuk mem-PHK kamu lewat voting agar bisa kabur membawa pesangon.`,
+        body: 'Pancing Sidang Komite Audit untuk mem-PHK dirimu agar menang solo membawa pesangon.',
       };
     } else if (act.roleId === 'petugas_pajak_independen') {
       report = {
@@ -584,13 +675,28 @@ export function resolveNightMulti(
         recipientId: actor.id,
         title: 'Catatan Pemeriksa Independen',
         body: target
-          ? `Kandidat Dalang Fraud yang kamu tandai saat ini: ${target.name}. Kamu bisa memperbaruinya setiap malam.`
+          ? `Kandidat Dalang Fraud ditandai: ${target.name}.`
           : 'Belum ada kandidat Dalang Fraud yang ditandai.',
       };
     }
 
     if (report) {
       newReports.push(report);
+      // Update investigator bot suspicion (excluding Kasir, already handled above)
+      if (
+        !actor.isHuman &&
+        !isCensored &&
+        !report.isDualControl &&
+        target &&
+        nextSuspicion[actor.id] &&
+        (act.roleId === 'auditor_internal' ||
+          act.roleId === 'staff_pajak' ||
+          act.roleId === 'kepala_gudang' ||
+          act.roleId === 'hrd_kepatuhan')
+      ) {
+        nextSuspicion[actor.id][target.id] =
+          (nextSuspicion[actor.id][target.id] ?? 0) + (report.isSuspiciousResult ? 3.5 : -2.2);
+      }
     }
   }
 
@@ -607,7 +713,6 @@ export function resolveNightMulti(
     timestamp: nowTime(),
   });
 
-  // Add private reports tagged with recipientId for every human player
   for (const hp of updatedPlayers.filter((p) => p.isHuman && p.isAlive)) {
     const rep = newReports.find((r) => r.recipientId === hp.id);
     if (rep) {
@@ -631,9 +736,13 @@ export function resolveNightMulti(
     {
       day: state.day,
       phase: 'MALAM',
-      text: `Sindikat menjalankan ${scheme.name} (-Rp ${actualLoss} Jt, Rantai: ${scheme.divisionChain.join(', ')}). ${
+      text: `${isEmergencySkim ? '[Darurat Tanpa Dalang] ' : ''}${scheme.name} (-Rp ${actualLoss} Jt${
+        dualControlHalved ? ', dipotong 50% oleh Dual Control Kasir' : ''
+      }, Rantai: ${scheme.divisionChain.join(', ')}). ${
         rawFramedTargetId
-          ? `Stempel Palsu ke ${findPlayer(rawFramedTargetId)?.name ?? '-'} (${framingBlocked ? 'DIGAGALKAN Cut-Off' : 'BERHASIL'}).`
+          ? `Stempel Palsu ke ${findPlayer(rawFramedTargetId)?.name ?? '-'} (${
+              framingBlocked ? 'DIBLOKIR Dual Control' : 'BERHASIL — jejak di Memo Pagi'
+            }).`
           : 'Tanpa Stempel Palsu.'
       } Sisa Kas: Rp ${newCash} Jt.`,
     },
@@ -689,15 +798,15 @@ export function applyHrdSidak(
     ROLES[target.roleId].faction === 'HITAM' || Boolean(target.isFramedTonight);
 
   const revealText = appearsSuspicious
-    ? `SIDAK ABSENSI PUBLIK (${target.name}): TERDETEKSI AKSES MALAM MENCURIGAKAN di ruang arsip/server pukul 01:42 WIB! (Bisa pelaku asli atau korban Stempel Palsu).`
-    : `SIDAK ABSENSI PUBLIK (${target.name}): LOG NORMAL — tidak tercatat aktivitas gedung di luar jam kerja malam tadi.`;
+    ? `SIDAK ABSENSI (${target.name.replace(' (Bot)', '')}): TERDETEKSI LOGIN ERP JAM GELAP pukul 01:42 WIB! (Pelaku atau korban Stempel Palsu).`
+    : `SIDAK ABSENSI (${target.name.replace(' (Bot)', '')}): LOG NORMAL — tidak tercatat akses ERP di luar jam kerja.`;
 
   const nextSuspicion: Record<string, Record<string, number>> = {};
   for (const [botId, map] of Object.entries(state.botSuspicion)) {
     nextSuspicion[botId] = { ...map };
     if (botId !== target.id) {
       nextSuspicion[botId][target.id] =
-        (nextSuspicion[botId][target.id] ?? 0) + (appearsSuspicious ? 2.8 : -1.8);
+        (nextSuspicion[botId][target.id] ?? 0) + (appearsSuspicious ? 3.2 : -2.5);
     }
   }
 
@@ -712,7 +821,7 @@ export function applyHrdSidak(
         day: state.day,
         phase: 'DAY',
         kind: 'SIDAK_REVEAL',
-        title: 'SIDAK ABSENSI HRD — LOG DIBUKA KE SIDANG',
+        title: `SIDAK ABSENSI HRD (${actor.name.replace(' (Bot)', '')})`,
         body: revealText,
         isUrgent: appearsSuspicious,
         timestamp: nowTime(),
@@ -724,16 +833,13 @@ export function applyHrdSidak(
         day: state.day,
         phase: 'SIANG',
         text: `HRD (${actor.name}) mengaktifkan Sidak Absensi ke ${target.name}: ${
-          appearsSuspicious ? 'AKSES MENCURIGAKAN' : 'NORMAL'
+          appearsSuspicious ? 'LOGIN JAM GELAP' : 'NORMAL'
         }.`,
       },
     ],
   };
 }
 
-/**
- * Resolves Vote for Solo mode (single human vote) by delegating to resolveVoteMulti.
- */
 export function resolveVote(
   state: GameState,
   humanVote: string | 'ABSTAIN',
@@ -748,26 +854,24 @@ export function resolveVote(
   );
 }
 
-/**
- * Resolves Vote for both Solo and Multiplayer (multiple human votes + Smart Bot AI).
- */
 export function resolveVoteMulti(
   state: GameState,
   humanVotesByPlayerId: Record<string, string | 'ABSTAIN'>,
   humanAccusedHint?: string | null,
   rng: RngFn = Math.random
 ): GameState {
-  // Idempotency: a second call must not drop Audit Opinion again or re-fire a player
-  // once this day's vote has already been tallied.
+  // Idempotency guard
   if (state.phase !== 'VOTE') return state;
   if (state.lastVoteTally && state.lastVoteTally.day === state.day) return state;
 
   const votesByVoter: Record<string, string | 'ABSTAIN'> = {};
   const counts: Record<string, number> = {};
   let abstainCount = 0;
+  let aliveCount = 0;
 
   for (const p of state.players) {
     if (!p.isAlive) continue;
+    aliveCount += 1;
     const vote = p.isHuman
       ? humanVotesByPlayerId[p.id] ?? 'ABSTAIN'
       : chooseBotVote(p, state, humanAccusedHint, rng);
@@ -791,8 +895,10 @@ export function resolveVoteMulti(
     }
   }
 
-  const isTie = maxVotes === 0 || topIds.length > 1 || abstainCount > maxVotes;
-  const eliminatedPlayerId = isTie ? null : topIds[0];
+  // Quorum fails ONLY if zero player votes OR strictly > 50% of alive voters chose ABSTAIN
+  const isQuorumFailed = maxVotes === 0 || abstainCount > aliveCount / 2;
+  const isTie = !isQuorumFailed && topIds.length > 1;
+  const eliminatedPlayerId = isQuorumFailed || isTie ? null : topIds[0];
 
   let eliminatedPlayer: Player | null = null;
   let opinionDropped = false;
@@ -812,10 +918,9 @@ export function resolveVoteMulti(
     return { ...p, votesReceived };
   });
 
-  if (!eliminatedPlayer) {
-    opinionDropped = true;
-    newOpinion = degradeOpinion(state.opinion);
-  } else {
+  // Audit Opinion ONLY drops when an innocent (non-Syndicate, non-Konsultan) player is wrongly fired!
+  // Tie votes and Abstain quorum failures keep Audit Opinion SAFE.
+  if (eliminatedPlayer) {
     const firedRole = ROLES[(eliminatedPlayer as Player).roleId];
     if (firedRole.faction !== 'HITAM' && firedRole.id !== 'konsultan_eksternal') {
       opinionDropped = true;
@@ -830,6 +935,7 @@ export function resolveVoteMulti(
     abstainCount,
     eliminatedPlayerId,
     isTie,
+    isQuorumFailed,
     opinionDropped,
     newOpinion,
   };
@@ -844,11 +950,13 @@ export function resolveVoteMulti(
         : epRole.faction === 'PUTIH'
         ? 'TIM PUTIH (SALAH PHK!)'
         : 'NETRAL SOLO';
-    resultBody = `${ep.name} resmi DI-PHK (${counts[ep.id]} suara). Identitas terungkap: ${epRole.name} — ${factionLabel}.${
-      opinionDropped ? ` Opini Audit turun menjadi ${newOpinion}!` : ' Opini Audit tetap aman.'
+    resultBody = `${ep.name.replace(' (Bot)', '')} resmi DI-PHK (${counts[ep.id]} suara). Identitas: ${epRole.name} — ${factionLabel}.${
+      opinionDropped ? ` Opini Audit turun ke ${newOpinion}!` : ` Opini Audit tetap ${newOpinion}.`
     }`;
+  } else if (isQuorumFailed) {
+    resultBody = `KUORUM TIDAK TERCAPAI — MAYORITAS ABSTAIN (${abstainCount}/${aliveCount}). Tidak ada yang di-PHK. Opini Audit tetap ${newOpinion}.`;
   } else {
-    resultBody = `VOTING SEIMBANG — TIDAK ADA YANG DI-PHK (${abstainCount} abstain). Opini Audit turun menjadi ${newOpinion}.`;
+    resultBody = `VOTING SEIMBANG — TIDAK ADA YANG DI-PHK (${abstainCount} abstain). Opini Audit tetap ${newOpinion}.`;
   }
 
   const voteStreamItem: StreamItem = {
@@ -856,7 +964,7 @@ export function resolveVoteMulti(
     day: state.day,
     phase: 'VOTE',
     kind: 'VOTE_RESULT',
-    title: `PUTUSAN SIDANG OPNAME — HARI ${state.day}`,
+    title: `PUTUSAN KOMITE AUDIT — HARI ${state.day}`,
     body: resultBody,
     isUrgent: opinionDropped,
     timestamp: nowTime(),
@@ -905,7 +1013,7 @@ export function resolveVoteMulti(
         phase: 'NIGHT',
         kind: 'SYSTEM',
         title: `MALAM HARI ${nextDay} — JAM POSTING GELAP`,
-        body: 'Lampu kantor dipadamkan. Jalankan aksi malam divisimu dengan cermat.',
+        body: 'Jalankan aksi malam divisimu.',
         timestamp: nowTime(),
       },
     ],

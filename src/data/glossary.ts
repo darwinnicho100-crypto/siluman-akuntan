@@ -7,56 +7,62 @@ export interface GlossaryTerm {
 export const AUDIT_GLOSSARY: GlossaryTerm[] = [
   {
     term: 'WTP (Wajar Tanpa Pengecualian)',
-    category: 'Opini Audit',
+    category: 'Opini SA 700',
     definition:
-      'Kondisi opini audit terbaik. Laporan keuangan masih dinilai bersih dan wajar. Menurun 1 tingkat setiap kali Tim Putih salah mem-PHK rekan sendiri atau voting berakhir seri/abstain.',
+      'Opini audit terbaik. Laporan keuangan disajikan wajar dalam semua hal yang material. Opini hanya turun jika Komite Audit salah mem-PHK pegawai Tim Putih yang jujur.',
   },
   {
-    term: 'WDP & WDP- (Wajar Dengan Pengecualian)',
-    category: 'Opini Audit',
+    term: 'WDP (Wajar Dengan Pengecualian)',
+    category: 'Opini SA 705',
     definition:
-      'Peringatan keras terhadap integritas laporan keuangan perusahaan. Jika turun sekali lagi dari WDP-, perusahaan langsung jatuh ke status PAILIT dan Tim Hitam menang.',
+      'Terdapat penyimpangan material namun belum pervasif. Peringatan tahap pertama akibat salah PHK pada Sidang Komite Audit.',
   },
   {
-    term: 'PAILIT (Disclaimer / Bangkrut)',
-    category: 'Opini Audit',
+    term: 'TW (Tidak Wajar / Adverse)',
+    category: 'Opini SA 705',
     definition:
-      'Status gagal audit total atau kehabisan kepercayaan. Begitu Opini Audit menyentuh PAILIT atau Kas menyentuh Rp 0 Jt, Sindikat Gelap (Tim Hitam) langsung memenangkan permainan.',
+      'Salah saji dinilai material sekaligus pervasif. Kondisi kritis — satu kesalahan PHK lagi akan menjatuhkan opini ke TMP dan memenangkan Sindikat Gelap.',
   },
   {
-    term: 'Rantai 3 Divisi (Anti-Auto-Vote)',
-    category: 'Mekanik Inti',
+    term: 'TMP (Tidak Menyatakan Pendapat / Disclaimer)',
+    category: 'Opini SA 705',
     definition:
-      'Setiap Memo Audit Pagi selalu mengaitkan 3 divisi sekaligus (2 saksi jujur + 1 jalur pelaku). Mengaku memegang 1 jabatan tidak otomatis membuktikan pemain bersih atau bersalah.',
+      'Krisis tata kelola dan gagal audit total karena bukti tidak memadai/pervasif. Jika opini jatuh ke TMP atau Kas menyentuh Rp 0 Jt, Sindikat Gelap langsung menang.',
   },
   {
-    term: 'Cut-Off Kas',
+    term: 'Dual Control (Pengendalian Ganda)',
     category: 'Pengendalian Internal',
     definition:
-      'Prosedur penguncian transaksi pada batas waktu tertentu. Di Siluman Akuntan, skill Cut-Off milik Kasir Utama menggagalkan jebakan Stempel Palsu pada akun target di malam tersebut.',
+      'Mekanisme otorisasi dua lapis milik Kasir Utama. Menggagalkan jebakan Stempel Palsu pada target dan memblokir 50% dana fraud bila tepat mengunci Dalang Fraud.',
+  },
+  {
+    term: 'Vouching (Uji Bukti Transaksi)',
+    category: 'Prosedur Audit',
+    definition:
+      'Penelusuran dari catatan buku besar kembali ke dokumen sumber (faktur, surat tugas, bukti potong pajak) untuk memastikan transaksi benar-benar terjadi dan sah.',
+  },
+  {
+    term: 'Opname Fisik Aset & Stok',
+    category: 'Prosedur Audit',
+    definition:
+      'Pemeriksaan keberadaan fisik persediaan gudang dan aset tetap untuk mencocokkan berita acara penghapusan atau penerimaan barang.',
+  },
+  {
+    term: 'Segregation of Duties (Pemisahan Tugas)',
+    category: 'Tata Kelola',
+    definition:
+      'Prinsip pemisahan wewenang antara otorisasi, pencatatan, dan penyimpanan aset — dasar mekanik Rantai 3 Divisi di Siluman Akuntan.',
+  },
+  {
+    term: 'Sidang Komite Audit',
+    category: 'Tata Kelola',
+    definition:
+      'Forum pengambilan keputusan PHK bersama. Jika suara seimbang (seri) atau mayoritas abstain (>50%), tidak ada pegawai yang di-PHK dan Opini Audit tetap aman.',
   },
   {
     term: 'Stempel Palsu (Framing)',
     category: 'Modus Sindikat',
     definition:
-      'Taktik Pemalsu Tanda Tangan untuk menanam paraf tiruan pada berkas pegawai jujur sehingga hasil Audit Jejak, Uji Faktur, Opname Fisik, atau Cek Absensi menandainya sebagai tersangka.',
-  },
-  {
-    term: 'Opname Fisik',
-    category: 'Prosedur Audit',
-    definition:
-      'Pemeriksaan langsung terhadap keberadaan fisik stok barang dan inventaris di gudang untuk mencocokkannya dengan catatan pembukuan.',
-  },
-  {
-    term: 'Sidak Absensi',
-    category: 'Kepatuhan SDM',
-    definition:
-      'Wewenang khusus HRD & Kepatuhan (1x per pertandingan pada fase Siang) untuk membuka log akses ruang arsip/kantor milik 1 pegawai ke seluruh forum sidang.',
-  },
-  {
-    term: 'Tutup Buku Kuartal (Hari ke-4)',
-    category: 'Batas Waktu',
-    definition:
-      'Batas maksimal sidang investigasi adalah 4 hari. Jika Tim Putih bertahan hingga Tutup Buku Hari ke-4 dengan Sisa Kas > Rp 0 Jt dan Opini minimal WDP-, Tim Putih menang.',
+      'Paraf tiruan dari Pemalsu Tanda Tangan yang memunculkan jejak mencurigakan di Memo Audit Pagi sekaligus mengecoh pemeriksaan malam, kecuali dicegah Dual Control Kasir.',
   },
 ];

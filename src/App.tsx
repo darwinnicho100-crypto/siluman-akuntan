@@ -11,7 +11,7 @@ import { RouletteWheel } from './components/RouletteWheel';
 import { StreamPanel } from './components/StreamPanel';
 import { TopHudBar } from './components/TopHudBar';
 import { getActiveRoleIds, ROLES } from './data/roles';
-import { generateBotDayMessages } from './engine/botAI';
+import { chooseBotHrdSidakTarget, generateBotDayMessages } from './engine/botAI';
 import {
   applyHrdSidak,
   initMatch,
@@ -504,6 +504,23 @@ export function App() {
       broadcastStateSync(dayState);
     } else {
       setGameState(dayState);
+    }
+
+    // Schedule automatic HRD Bot Sidak Absensi on Day 2+ if HRD is an alive bot
+    const botSidakPlan = chooseBotHrdSidakTarget(dayState);
+    if (botSidakPlan && (!dayState.isMultiplayer || isRoomHost)) {
+      const sidakTimer = window.setTimeout(() => {
+        const latest = gameStateRef.current;
+        if (!latest || latest.phase !== 'DAY' || latest.day !== dayState.day || latest.hrdSidakUsed) return;
+        const updated = applyHrdSidak(latest, botSidakPlan.targetId, botSidakPlan.actorId);
+        soundEngine.playSidak();
+        if (latest.isMultiplayer) {
+          broadcastStateSync(updated);
+        } else {
+          setGameState(updated);
+        }
+      }, 6500);
+      botTimersRef.current.push(sidakTimer);
     }
 
     // Pace AI bot messages naturally across the countdown window

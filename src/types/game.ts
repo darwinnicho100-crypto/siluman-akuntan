@@ -21,7 +21,8 @@ export type FraudSchemeId =
   | 'hapus_aset'
   | 'bon_bodong';
 
-export type AuditOpinion = 'WTP' | 'WDP' | 'WDP-' | 'PAILIT';
+/** Standar Audit SA 700 / SA 705: WTP -> WDP -> TW (Tidak Wajar) -> TMP (Tidak Menyatakan Pendapat / Disclaimer) */
+export type AuditOpinion = 'WTP' | 'WDP' | 'TW' | 'TMP';
 
 export type GamePhase = 'LOBBY' | 'NIGHT' | 'MORNING' | 'DAY' | 'VOTE' | 'GAME_OVER';
 
@@ -48,6 +49,7 @@ export interface FraudScheme {
   englishName: string;
   cashLoss: number; // in Juta Rupiah
   expensePost: string;
+  bankAccountDetail: string; // Exclusive morning intel for Kasir Utama
   divisionChain: [string, string, string];
   headline: string;
   evidenceSnippet: string;
@@ -61,7 +63,7 @@ export interface Player {
   avatarColor: string;
   roleId: RoleId;
   isHuman: boolean;
-  peerId?: string; // Unique multiplayer session ID for human players
+  peerId?: string;
   isAlive: boolean;
   firedOnDay: number | null;
   votesReceived: number;
@@ -82,6 +84,10 @@ export interface MorningMemo {
   scheme: FraudScheme;
   actualLoss: number;
   wasBlockedByCutoff: boolean;
+  dualControlHalved?: boolean;
+  isEmergencySkim?: boolean;
+  framedLeadPlayerId?: string | null;
+  framedLeadPlayerName?: string | null;
   cutoffSavedNote?: string;
   divisionChain: [string, string, string];
 }
@@ -92,7 +98,9 @@ export interface PrivateReport {
   title: string;
   body: string;
   isSuspiciousResult?: boolean;
+  isDualControl?: boolean;
   isCensored?: boolean;
+  targetId?: string;
   targetName?: string;
 }
 
@@ -112,7 +120,7 @@ export interface StreamItem {
   senderId?: string;
   senderName?: string;
   senderSeat?: number;
-  recipientId?: string; // When set, only visible to this playerId
+  recipientId?: string;
   title?: string;
   body: string;
   memo?: MorningMemo;
@@ -123,11 +131,12 @@ export interface StreamItem {
 
 export interface VoteTally {
   day: number;
-  votesByVoter: Record<string, string | 'ABSTAIN'>; // voterId -> targetId | 'ABSTAIN'
+  votesByVoter: Record<string, string | 'ABSTAIN'>;
   counts: Record<string, number>;
   abstainCount: number;
   eliminatedPlayerId: string | null;
   isTie: boolean;
+  isQuorumFailed?: boolean;
   opinionDropped: boolean;
   newOpinion: AuditOpinion;
 }
@@ -147,14 +156,14 @@ export interface WinnerInfo {
 
 export interface GameState {
   phase: GamePhase;
-  day: number; // 1..4
+  day: number;
   maxDays: number;
-  cash: number; // starts 1000 (Rp 1.000 Jt)
+  cash: number;
   opinion: AuditOpinion;
   expansionEnabled: boolean;
   playerCount: number;
   players: Player[];
-  humanPlayerId: string; // Local viewer's player ID
+  humanPlayerId: string;
   isMultiplayer?: boolean;
   roomCode?: string;
   hrdSidakUsed: boolean;
@@ -169,5 +178,5 @@ export interface GameState {
   winner: WinnerInfo | null;
   independentTaxGuessId: string | null;
   nightActionsHistory: Record<number, NightActionSubmission[]>;
-  botSuspicion: Record<string, Record<string, number>>; // botId -> targetId -> suspicion score
+  botSuspicion: Record<string, Record<string, number>>;
 }

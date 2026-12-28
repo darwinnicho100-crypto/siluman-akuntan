@@ -37,7 +37,7 @@ export const PhaseBanner: React.FC<PhaseBannerProps> = ({ phase, day, visible })
       glow: 'text-amber-200',
     },
     VOTE: {
-      title: `SIDANG OPNAME • HARI ${day}`,
+      title: `KOMITE AUDIT • HARI ${day}`,
       sub: 'TENTUKAN PHK SEKARANG',
       icon: <Gavel className="w-8 h-8 text-red-400" />,
       border: 'border-red-500/80 bg-[#1e0b0e]/92',

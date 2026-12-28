@@ -38,9 +38,9 @@ function getOpinionStyle(opinion: AuditOpinion): string {
       return 'bg-emerald-950/70 text-emerald-300 border-emerald-600/60';
     case 'WDP':
       return 'bg-amber-950/70 text-amber-300 border-amber-600/60';
-    case 'WDP-':
+    case 'TW':
       return 'bg-orange-950/70 text-orange-300 border-orange-600/60';
-    case 'PAILIT':
+    case 'TMP':
       return 'bg-red-950/80 text-red-300 border-red-600';
   }
 }

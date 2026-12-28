@@ -23,7 +23,6 @@ export function generateBotNightAction(
   const role = ROLES[bot.roleId];
 
   if (bot.roleId === 'dalang_fraud') {
-    // Prefer schemes that haven't been used yet, or high impact
     const usedSchemes = new Set(
       Object.values(state.nightActionsHistory)
         .flat()
@@ -37,28 +36,35 @@ export function generateBotNightAction(
   }
 
   if (bot.roleId === 'pemalsu_ttd') {
-    // Frame an alive White Team player
     const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
     const target = whiteTargets.length > 0 ? pickRandom(whiteTargets, rng) : pickRandom(aliveOthers, rng);
     return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
   }
 
   if (bot.roleId === 'makelar_faktur') {
-    // Censor a White Team investigator
     const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
     const target = whiteTargets.length > 0 ? pickRandom(whiteTargets, rng) : pickRandom(aliveOthers, rng);
     return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
   }
 
   if (bot.roleId === 'kasir_utama') {
-    // Protect self or an alive player who might be framed
-    const candidates = state.players.filter((p) => p.isAlive);
-    const target = pickRandom(candidates, rng);
+    // Smart Dual Control: either protect a trusted/self account OR lock a top suspect to intercept 50% Dalang transfer
+    const suspMap = state.botSuspicion[bot.id] ?? {};
+    const aliveAll = state.players.filter((p) => p.isAlive);
+    // Avoid randomly protecting someone we mildly suspect unless we are intentionally locking the #1 suspect
+    const sortedBySusp = [...aliveOthers].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
+    const topSuspect = sortedBySusp[0];
+    if (topSuspect && (suspMap[topSuspect.id] ?? 0) >= 2.0 && rng() < 0.65) {
+      // Lock top suspect to intercept 50% transfer if they are Dalang
+      return { actorId: bot.id, roleId: bot.roleId, targetId: topSuspect.id };
+    }
+    const lowSuspPool = aliveAll.filter((p) => (suspMap[p.id] ?? 0) <= 0.5);
+    const pool = lowSuspPool.length > 0 ? lowSuspPool : aliveAll;
+    const target = pickRandom(pool, rng);
     return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
   }
 
   if (role.needsNightTarget && aliveOthers.length > 0) {
-    // Prefer players with highest suspicion or uninspected
     const suspMap = state.botSuspicion[bot.id] ?? {};
     const sorted = [...aliveOthers].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
     const topPool = sorted.slice(0, Math.min(3, sorted.length));
@@ -84,6 +90,32 @@ export function chooseSyndicateFallbackScheme(
   return pickRandom(pool, rng).id;
 }
 
+/**
+ * Automatically chooses a target for HRD Bot's 1x Sidak Absensi during Day 2 or Day 3.
+ */
+export function chooseBotHrdSidakTarget(
+  state: GameState,
+  rng: RngFn = Math.random
+): { actorId: string; targetId: string } | null {
+  if (state.hrdSidakUsed || state.phase !== 'DAY') return null;
+  if (state.day < 2) return null; // Save 1x Sidak for Day 2+ when clues exist
+
+  const hrdBot = state.players.find(
+    (p) => p.isAlive && !p.isHuman && p.roleId === 'hrd_kepatuhan'
+  );
+  if (!hrdBot) return null;
+
+  const aliveOthers = state.players.filter((p) => p.isAlive && p.id !== hrdBot.id);
+  if (aliveOthers.length === 0) return null;
+
+  // Trigger on Day 2 with 75% probability, or guaranteed on Day 3+
+  if (state.day === 2 && rng() > 0.75) return null;
+
+  const suspMap = state.botSuspicion[hrdBot.id] ?? {};
+  const sorted = [...aliveOthers].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
+  return { actorId: hrdBot.id, targetId: sorted[0].id };
+}
+
 export function generateBotDayMessages(
   state: GameState,
   rng: RngFn = Math.random
@@ -91,11 +123,12 @@ export function generateBotDayMessages(
   const aliveBots = state.players.filter((p) => p.isAlive && !p.isHuman);
   if (aliveBots.length === 0 || !state.currentMemo) return [];
 
-  const chain = state.currentMemo.divisionChain;
-  const schemeName = state.currentMemo.scheme.name;
+  const memo = state.currentMemo;
+  const chain = memo.divisionChain;
+  const schemeName = memo.scheme.name;
+  const framedLead = memo.framedLeadPlayerName;
   const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
-  // Shuffle bots and pick 3 to 5 speakers for crisp, readable debate
   const shuffled = [...aliveBots].sort(() => rng() - 0.5);
   const speakers = shuffled.slice(0, Math.min(aliveBots.length, 4));
   const messages: StreamItem[] = [];
@@ -111,32 +144,53 @@ export function generateBotDayMessages(
     let body = '';
 
     if (role.faction === 'HITAM') {
-      // Syndicate bots deflect smoothly and cast subtle doubt on White Team
       const whiteOthers = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
-      const scapegoat = whiteOthers.length > 0 ? pickRandom(whiteOthers, rng) : topSuspect;
-      const lines = [
-        `Kasus ${schemeName} ini menyeret rantai ${chain.join(' — ')}. Jangan langsung menuduh satu orang, tapi gerak-gerik ${scapegoat?.name ?? 'beberapa staf'} agak janggal pagi ini.`,
-        `Aku sudah cek arsip bagianku dan tidak ada selisih. Justru ${scapegoat?.name ?? 'salah satu dari kita'} dari tadi diam soal alibi ${chain[0]}.`,
-        `Hati-hati, Pemalsu Tanda Tangan pasti main malam tadi. Kalau ada yang terlalu cepat mengklaim bersih seperti ${scapegoat?.name ?? 'itu'}, patut dicurigai.`,
-      ];
+      const scapegoat =
+        (framedLead && whiteOthers.find((p) => p.name === framedLead)) ||
+        (whiteOthers.length > 0 ? pickRandom(whiteOthers, rng) : topSuspect);
+      const cleanName = scapegoat?.name.replace(' (Bot)', '') ?? 'beberapa staf';
+      const lines = framedLead
+        ? [
+            `Di Memo Pagi ada jejak paraf mengarah ke ${framedLead.replace(' (Bot)', '')}. Tolong jelaskan alibimu soal ${schemeName}!`,
+            `Rantai ${chain.join(' — ')} bocor lagi, dan berkas ${cleanName} paling janggal pagi ini.`,
+          ]
+        : [
+            `Kasus ${schemeName} menyeret rantai ${chain.join(' — ')}. Aku curiga pada alibi ${cleanName}.`,
+            `Bagianku sudah rekonsiliasi dan cocok. Justru ${cleanName} belum menjelaskan posisinya.`,
+          ];
       body = pickRandom(lines, rng);
     } else if (role.faction === 'NETRAL') {
       if (bot.roleId === 'konsultan_eksternal') {
-        // Provokes slight suspicion to try to get voted out
-        body = `Menurutku memo ${schemeName} ini terlalu dibesar-besarkan. Kenapa kalian sibuk mengurus rantai ${chain.join(', ')}? Mungkin kas memang salah catat saja.`;
+        body = `Memo ${schemeName} ini terlalu dibesar-besarkan. Kenapa kalian sibuk menyalahkan rantai ${chain.join(', ')}?`;
       } else {
-        body = `Dari pola transaksi ${schemeName}, jejak Dalang Fraud pasti bersembunyi di balik alibi ${chain[1]} dan ${chain[2]}. Aku sedang mencocokkan profilnya.`;
+        body = `Dari pola ${schemeName}, Dalang Fraud pasti bersembunyi di balik alibi ${chain[0]} dan ${chain[1]}.`;
+      }
+    } else if (bot.roleId === 'kasir_utama') {
+      // Kasir bot NEVER claims an investigation clean-check; speaks strictly about Dual Control & bank account
+      const lockedName = report?.targetName?.replace(' (Bot)', '') ?? 'satu akun';
+      if (memo.dualControlHalved) {
+        body = `Dual Control-ku pada ${lockedName} malam tadi berhasil menahan 50% transfer fraud! ${lockedName} sangat kuat terindikasi Dalang Fraud!`;
+      } else if (memo.wasBlockedByCutoff) {
+        body = `Dual Control-ku pada ${lockedName} malam tadi berhasil memblokir upaya Stempel Palsu! Jadi ${lockedName} jelas ditarget sindikat.`;
+      } else if (report?.isCensored) {
+        body = `Catatan mutasi rekeningku disensor Makelar Faktur pagi ini. Hati-hati saat voting Komite Audit!`;
+      } else {
+        body = `Akun ${lockedName} sudah kukunci pakai Dual Control malam tadi. Mutasi bobol tercatat di ${memo.scheme.expensePost}.`;
       }
     } else {
-      // White Team bots share investigative hints without recklessly exposing role
+      // Investigator White Team bots (Auditor, Pajak, Gudang, HRD)
       if (report && !report.isCensored && report.isSuspiciousResult && report.targetName) {
-        body = `Dari pengecekan malam tadi, ada kejanggalan serius pada berkas ${report.targetName}. Bisa jadi pelaku asli, atau korban Stempel Palsu — tolong ${report.targetName} jelaskan alibinya!`;
+        const tName = report.targetName.replace(' (Bot)', '');
+        body = `Hasil ${role.abilityName} malam tadi menemukan kejanggalan kuat pada ${tName}. Pelaku atau korban Stempel Palsu — jelaskan alibimu, ${tName}!`;
       } else if (report && !report.isCensored && report.targetName) {
-        body = `Pengecekan malamku pada ${report.targetName} menunjukkan catatan normal. Fokus kita sebaiknya ke jalur ${chain.join(' → ')} yang terkait ${schemeName}.`;
+        const tName = report.targetName.replace(' (Bot)', '');
+        body = framedLead
+          ? `Berkas ${tName} bersih dari ${role.abilityName} malamku. Soal jejak ${framedLead.replace(' (Bot)', '')} di Memo Pagi, hati-hati jebakan Stempel Palsu!`
+          : `Hasil ${role.abilityName} pada ${tName} bersih. Mari cek rantai ${chain.join(' → ')} untuk ${schemeName}.`;
       } else if (report?.isCensored) {
-        body = `Aneh, laporan pagi divisiku teracak total! Sepertinya Makelar Faktur Bodong sedang beroperasi. Hati-hati saat voting nanti.`;
+        body = `Laporan pagi divisiku disensor Makelar Faktur! Kita harus hati-hati di Sidang Komite Audit.`;
       } else {
-        body = `Rantai 3 Divisi pagi ini adalah ${chain.join(', ')}. Mari cocokkan alibi dulu sebelum ambil keputusan PHK, jangan sampai opini audit turun.`;
+        body = `Rantai 3 Divisi pagi ini: ${chain.join(', ')}. Jangan sampai salah PHK dan menurunkan Opini Audit.`;
       }
     }
 
@@ -169,30 +223,30 @@ export function chooseBotVote(
   const suspMap = state.botSuspicion[bot.id] ?? {};
 
   if (role.faction === 'HITAM') {
-    // Syndicate votes for a White Team player (preferring framed or human-targeted White player)
+    // Syndicate coordinates onto framed target or highest-suspicion White Team player
     const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction !== 'HITAM');
     if (whiteTargets.length === 0) return 'ABSTAIN';
     const framed = whiteTargets.find((p) => p.isFramedTonight);
-    if (framed && rng() < 0.72) return framed.id;
+    if (framed && rng() < 0.85) return framed.id;
     const sorted = [...whiteTargets].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
     return sorted[0].id;
   }
 
-  // White Team & Neutral bots vote based on suspicion scores
+  // White Team & Neutral bots: prioritize actual evidence (suspicion map) with minimal random noise
   const scored = aliveOthers.map((p) => {
     let score = suspMap[p.id] ?? 0;
     if (humanTargetHint && p.id === humanTargetHint) {
-      score += 0.6; // slight weight to active courtroom accusations
+      score += 0.45;
     }
-    score += rng() * 0.8; // natural uncertainty
+    score += rng() * 0.25; // tight deterministic tiebreaker, no reckless random noise
     return { player: p, score };
   });
 
   scored.sort((a, b) => b.score - a.score);
   const top = scored[0];
 
-  // If suspicion is very low on Day 1, small chance to abstain
-  if (top.score < 0.95 && state.day === 1 && rng() < 0.15) {
+  // If bot has zero positive evidence on Day 1, lean Abstain rather than reckless wrongful firing
+  if (top.score < 0.65 && state.day === 1) {
     return 'ABSTAIN';
   }
 

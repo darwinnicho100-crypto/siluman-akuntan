@@ -52,13 +52,21 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ items, localPlayerId }
                     {div}
                   </span>
                 ))}
-                {memo.wasBlockedByCutoff && (
+                {(memo.wasBlockedByCutoff || memo.dualControlHalved) && (
                   <span className="ml-auto inline-flex items-center gap-1 text-[10px] font-mono-ledger text-emerald-300 bg-emerald-950/60 border border-emerald-700/60 rounded px-2 py-0.5">
                     <ShieldCheck className="w-3 h-3" />
-                    Cut-Off Aktif
+                    {memo.dualControlHalved ? 'Dual Control (-50%)' : 'Dual Control Aktif'}
                   </span>
                 )}
               </div>
+              {memo.framedLeadPlayerName && (
+                <div className="flex items-center gap-1.5 text-[11px] text-amber-200 bg-amber-950/50 border border-amber-700/60 rounded px-2 py-1">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>
+                    Jejak paraf mencurigakan mengarah ke <strong>{memo.framedLeadPlayerName.replace(' (Bot)', '')}</strong>
+                  </span>
+                </div>
+              )}
             </article>
           );
         }
