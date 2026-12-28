@@ -123,9 +123,9 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
 
   return (
     <header className="relative z-10 shrink-0 bg-[#0d1118]/90 backdrop-blur-md border-b border-slate-800/80">
-      <div className="px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2">
+      <div className="px-2 sm:px-4 py-2 flex items-center justify-between gap-1.5">
         {/* Left: Role List + Brand + Phase */}
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onOpenMobileCodex}
@@ -135,21 +135,21 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             <Menu className="w-4 h-4" />
           </button>
 
-          <SilumanLogo className="hidden sm:block w-7 h-7 shrink-0" />
+          <SilumanLogo className="hidden md:block w-7 h-7 shrink-0" />
 
-          <div className={`flex items-center gap-1.5 rounded-md border px-2 py-1 ${info.cls}`}>
+          <div className={`flex items-center gap-1 rounded-md border px-1.5 sm:px-2 py-1 shrink-0 ${info.cls}`}>
             {info.icon}
-            <span className="text-[11px] font-mono-ledger font-bold tracking-wide">
-              H${day}/${maxDays} • ${info.label}
+            <span className="text-[11px] font-mono-ledger font-bold tracking-wide whitespace-nowrap">
+              H{day}/{maxDays} • {info.label}
             </span>
           </div>
         </div>
 
         {/* Center: Countdown (DAY) + Wrong Fires / Opinion + Cash */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0 justify-end flex-1">
           {showTimer && (
             <div
-              className={`px-2.5 py-1 rounded-md border font-mono-ledger text-xs font-bold flex items-center gap-1.5 transition ${
+              className={`px-1.5 sm:px-2.5 py-1 shrink-0 rounded-md border font-mono-ledger text-xs font-bold flex items-center gap-1.5 transition ${
                 isUrgent
                   ? 'bg-red-950/90 border-red-500 text-red-200 animate-urgent-tick'
                   : 'bg-amber-950/60 border-amber-600/70 text-amber-300'
@@ -157,13 +157,13 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               title="Sisa waktu diskusi"
             >
               <Clock className="w-3.5 h-3.5" />
-              <span>{formatTimer(daySecondsLeft)}</span>
+              <span className="whitespace-nowrap">{formatTimer(daySecondsLeft)}</span>
             </div>
           )}
 
           {ruleMode === 'pro' ? (
             <div
-              className={`px-2 py-1 rounded-md border text-[11px] font-mono-ledger font-bold ${getOpinionStyle(
+              className={`px-1.5 sm:px-2 py-1 shrink-0 rounded-md border text-[11px] font-mono-ledger font-bold ${getOpinionStyle(
                 opinion
               )}`}
               title="Opini Audit (Mode Pro)"
@@ -172,7 +172,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             </div>
           ) : (
             <div
-              className={`px-2 py-1 rounded-md border text-[11px] font-mono-ledger font-bold flex items-center gap-1 ${
+              className={`px-1.5 sm:px-2 py-1 shrink-0 rounded-md border text-[11px] font-mono-ledger font-bold flex items-center gap-1 ${
                 wrongFires >= 2
                   ? 'bg-red-950/75 text-red-300 border-red-600/80'
                   : wrongFires === 1
@@ -182,12 +182,12 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               title="Batas salah pecat pegawai jujur"
             >
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>Salah Pecat {wrongFires}/{maxWrongFires}</span>
+              <span className="whitespace-nowrap"><span className="hidden sm:inline">Salah Pecat </span><span className="sm:hidden">Salah </span>{wrongFires}/{maxWrongFires}</span>
             </div>
           )}
 
           <div
-            className={`px-2 py-1 rounded-md border text-[11px] font-mono-ledger font-bold flex items-center gap-1 ${
+            className={`px-1.5 sm:px-2 py-1 shrink-0 rounded-md border text-[11px] font-mono-ledger font-bold flex items-center gap-1 ${
               cash <= 300
                 ? 'bg-red-950/60 text-red-300 border-red-700/80'
                 : 'bg-slate-900/80 text-amber-300 border-slate-700/80'
@@ -195,12 +195,12 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             title="Sisa Kas Kantor"
           >
             <Coins className="w-3.5 h-3.5 shrink-0" />
-            <span>Rp {cash} Jt</span>
+            <span className="whitespace-nowrap"><span className="hidden sm:inline">Rp </span>{cash} Jt</span>
           </div>
         </div>
 
         {/* Right: Compact Icon Buttons */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 shrink-0">
           {ruleMode === 'pro' && (
             <button
               type="button"

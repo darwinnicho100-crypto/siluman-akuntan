@@ -653,12 +653,13 @@ export function resolveNightMulti(
         targetName: target.name,
       };
     } else if (act.roleId === 'kasir_utama') {
-      const targetName = tName || 'kas kantor';
+      const isSelfGuard = target?.id === actor.id;
+      const targetName = isSelfGuard ? 'dirimu sendiri' : tName || 'kas kantor';
       let guardStatus = `Kamu menjaga ${targetName} semalam. Aman, tidak ada fitnah.`;
       if (dualControlHalved) {
         guardStatus = `Tepat sasaran! Kamu menjaga ${targetName} dan menahan setengah uang yang mau digelapkan!`;
       } else if (framingBlocked) {
-        guardStatus = `Berhasil! Fitnah ke ${targetName} semalam berhasil kamu gagalkan.`;
+        guardStatus = isSelfGuard ? 'Berhasil! Fitnah ke dirimu semalam berhasil kamu gagalkan.' : `Berhasil! Fitnah ke ${targetName} semalam berhasil kamu gagalkan.`;
       }
       const proBankNote = isPro ? ` Info rekening: ${scheme.bankAccountDetail} (-Rp ${actualLoss} Jt).` : '';
       report = {

@@ -166,15 +166,20 @@ export function generateBotDayMessages(
         body = 'Bos Koruptor pasti lagi pura-pura aman sekarang.';
       }
     } else if (bot.roleId === 'kasir_utama') {
+      const isSelf = report?.targetId === bot.id;
       const lockedName = report?.targetName?.replace(' (Bot)', '') ?? 'satu orang';
       if (memo.dualControlHalved) {
         body = `Semalam aku jaga ${lockedName} dan uang curian ketahan setengah! ${lockedName} jelas Bos Koruptor!`;
       } else if (memo.wasBlockedByCutoff) {
-        body = `Semalam aku jaga ${lockedName} dan fitnah ke dia gagal. ${lockedName} aman!`;
+        body = isSelf
+          ? 'Semalam aku jaga diriku sendiri dan fitnah ke aku gagal. Aku aman!'
+          : `Semalam aku jaga ${lockedName} dan fitnah ke dia gagal. ${lockedName} aman!`;
       } else if (report?.isCensored) {
         body = 'Laporanku semalam diacak! Hati-hati waktu voting ya.';
       } else {
-        body = `Semalam aku jaga ${lockedName}, aman tidak ada fitnah.`;
+        body = isSelf
+          ? 'Semalam aku jaga diriku sendiri, aman tidak ada fitnah.'
+          : `Semalam aku jaga ${lockedName}, aman tidak ada fitnah.`;
       }
     } else {
       if (report && !report.isCensored && report.isSuspiciousResult && report.targetName) {

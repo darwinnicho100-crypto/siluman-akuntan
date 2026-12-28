@@ -462,3 +462,18 @@ describe('Siluman Akuntan — Mode Dasar (Default) vs Mode Pro', () => {
     expect(proMp.ruleMode).toBe('pro');
   });
 });
+
+describe('Kasir self-protection wording', () => {
+  it('uses first person when Kasir bot guarded itself', () => {
+    const s = initMatch({ humanRoleId: 'auditor_internal', rng: () => 0.2 });
+    const kasir = s.players.find((p) => p.roleId === 'kasir_utama')!;
+    const st = { ...s, phase: 'DAY' as const,
+      players: s.players.map((p) => ({ ...p, isAlive: p.id === kasir.id || p.isHuman })),
+      currentMemo: { day: 1, scheme: { id: 'karyawan_hantu', name: 'x', englishName: 'x', cashLoss: 250, expensePost: 'x', bankAccountDetail: 'x', divisionChain: ['HRD','Kasir','Auditor'], headline: 'x', evidenceSnippet: 'x' }, actualLoss: 250, wasBlockedByCutoff: true, divisionChain: ['HRD','Kasir','Auditor'] } as any,
+      privateReports: [{ day: 1, recipientId: kasir.id, title: 'x', body: 'x', targetId: kasir.id, targetName: kasir.name }] };
+    const msgs = generateBotDayMessages(st as any, () => 0.1);
+    const m = msgs.find((x) => x.senderId === kasir.id)!;
+    expect(m.body).not.toContain(kasir.name.replace(' (Bot)', ''));
+    expect(m.body).toContain('diriku sendiri');
+  });
+});
