@@ -82,7 +82,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     expect(morning.currentMemo?.actualLoss).toBe(expectedHalved);
     expect(morning.cash).toBe(1000 - expectedHalved);
     const kasirReport = morning.privateReports.find((r) => r.recipientId === state.humanPlayerId);
-    expect(kasirReport?.body).toContain('menahan setengah uang');
+    expect(kasirReport?.body).toContain('separuh pencairan kas ditahan');
   });
 
   it('blocks Stempel Palsu (and leaves no false Memo lead) when Kasir Dual Control protects the framed victim', () => {
@@ -180,7 +180,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     const kasirMsg = msgs.find((m) => m.senderId === kasir.id);
     if (kasirMsg) {
       expect(kasirMsg.body).not.toContain('Pengecekan malamku');
-      expect(kasirMsg.body.toLowerCase()).toContain('jaga');
+      expect(kasirMsg.body.toLowerCase()).toContain('otorisasi');
     }
   });
 
@@ -481,7 +481,7 @@ describe('Kasir self-protection wording', () => {
     const msgs = generateBotDayMessages(st as any, () => 0.1);
     const m = msgs.find((x) => x.senderId === kasir.id)!;
     expect(m.body).not.toContain(kasir.name.replace(' (Bot)', ''));
-    expect(m.body).toContain('diriku sendiri');
+    expect(m.body).toContain('transaksiku sendiri');
   });
 });
 
@@ -573,7 +573,7 @@ describe('Orang Dalam, roster, strict checks, mentions', () => {
     );
     expect(night.orangDalamTargetId).toBe(victim.id);
     const odReport = night.privateReports.find((r) => r.recipientId === od.id);
-    expect(odReport?.body).toContain('Target seret:');
+    expect(odReport?.body).toContain('Tumbal:');
     expect(odReport?.body).toContain(`#${victim.seat}`);
 
     const humans = night.players.map((p) => ({ ...p, isHuman: true }));

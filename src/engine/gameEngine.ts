@@ -423,8 +423,8 @@ export function checkWinCondition(
   if (independentTax && dalang && state.independentTaxGuessId === dalang.id) {
     return {
       faction: 'SOLO_PAJAK',
-      title: 'DETEKTIF PAJAK MENANG SOLO!',
-      reason: `${cleanName(independentTax.name)} tepat menebak ${cleanName(dalang.name)} sebagai Bos Koruptor!`,
+      title: 'PEMERIKSA PAJAK MENANG SOLO!',
+      reason: `${cleanName(independentTax.name)} tepat menunjuk ${cleanName(dalang.name)} sebagai Bos Koruptor!`,
       winnerPlayerIds: [independentTax.id],
     };
   }
@@ -611,7 +611,7 @@ export function resolveNightMulti(
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Cek Catatan',
+        title: 'Audit Transaksi',
         body: isCensored ? `Laporanmu diacak! Hasil cek ${tLabel} gagal dibaca.` : rawBody,
         isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
@@ -630,7 +630,7 @@ export function resolveNightMulti(
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Cek Pajak',
+        title: 'Cek Faktur Pajak',
         body: isCensored ? `Laporanmu diacak! Hasil cek ${tLabel} gagal dibaca.` : rawBody,
         isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
@@ -644,12 +644,12 @@ export function resolveNightMulti(
         ? hasFramerInMatch
         ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)`
         : `${tLabel}: KORUPTOR !`
-        : `${tLabel}: STOK COCOK ✓`;
+        : `${tLabel}: SURAT JALAN COCOK ✓`;
 
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Cek Gudang',
+        title: 'Cek Surat Jalan',
         body: isCensored ? `Laporanmu diacak! Hasil cek ${tLabel} gagal dibaca.` : rawBody,
         isSuspiciousResult: isCensored ? false : appearsGuilty,
         isCensored,
@@ -677,20 +677,19 @@ export function resolveNightMulti(
       };
     } else if (act.roleId === 'kasir_utama') {
       const isSelfGuard = target?.id === actor.id;
-      const targetName = isSelfGuard ? 'dirimu sendiri' : tLabel || 'kas kantor';
-      let guardStatus = hasFramerInMatch ? `Menjaga ${targetName}: Aman ✓` : `Menjaga ${targetName}: aman semalam ✓`;
+      let guardStatus = `${isSelfGuard ? 'Otorisasi transaksimu sendiri' : `Otorisasi transaksi ${tLabel || 'kas kantor'}`} dikunci: aman ✓`;
       if (dualControlHalved) {
-        guardStatus = `${targetName}: BOS KORUPTOR! Berhasil menahan setengah uang curian!`;
+        guardStatus = `${tLabel}: BOS KORUPTOR! Otorisasi transaksinya dikunci & separuh pencairan kas ditahan!`;
       } else if (framingBlocked) {
         guardStatus = isSelfGuard
-          ? 'Dirimu aman ✓ Fitnah ke dirimu gagal!'
-          : `${targetName}: AMAN ✓ Fitnah ke dia gagal!`;
+          ? 'Otorisasi transaksimu sendiri dikunci ✓ Fitnah ke dirimu gagal!'
+          : `Otorisasi transaksi ${tLabel} dikunci ✓ Fitnah ke dia gagal!`;
       }
       const proBankNote = isPro ? ` • Info rekening: ${scheme.bankAccountDetail} (-Rp ${actualLoss} Jt)` : '';
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Jaga Kas',
+        title: 'Tahan Pencairan',
         body: isCensored
           ? 'Laporanmu diacak! Catatan kas gagal dibaca.'
           : `${guardStatus}${proBankNote}`,
@@ -729,7 +728,7 @@ export function resolveNightMulti(
         title: 'Fitnah',
         body: target
           ? framingBlocked
-            ? `Fitnah ke ${tLabel} gagal (dijaga Kasir).`
+            ? `Fitnah ke ${tLabel} gagal (otorisasinya dikunci Kasir).`
             : `Fitnah ke ${tLabel} berhasil!`
           : 'Tidak ada target fitnah.',
       };
@@ -740,7 +739,7 @@ export function resolveNightMulti(
         recipientId: actor.id,
         title: 'Tandai Target',
         body: marked
-          ? `Target seret: #${marked.seat} ${cleanName(marked.name)}. Jika kamu dipecat, dia ikut keluar.`
+          ? `Tumbal: #${marked.seat} ${cleanName(marked.name)}. Jika kamu dipecat, dia ikut terseret.`
           : 'Belum ada target yang ditandai.',
         targetId: marked?.id,
         targetName: marked?.name,
@@ -763,8 +762,8 @@ export function resolveNightMulti(
       report = {
         day: state.day,
         recipientId: actor.id,
-        title: 'Detektif Pajak',
-        body: target ? `Tebakan Bos Koruptor: ${tLabel}.` : 'Belum ada tebakan.',
+        title: 'Pemeriksa Pajak',
+        body: target ? `Ditunjuk sebagai Bos Koruptor: ${tLabel}.` : 'Belum ada yang ditunjuk.',
       };
     }
 

@@ -179,17 +179,17 @@ export function generateBotDayMessages(
       const isSelf = report?.targetId === bot.id;
       const lockedName = report?.targetName?.replace(' (Bot)', '') ?? 'satu orang';
       if (memo.dualControlHalved) {
-        body = `Semalam aku jaga ${lockedName} dan uang curian ketahan setengah! ${lockedName} jelas Bos Koruptor!`;
+        body = `Semalam aku kunci otorisasi transaksi ${lockedName} dan separuh pencairan kas tertahan! ${lockedName} jelas Bos Koruptor!`;
       } else if (memo.wasBlockedByCutoff) {
         body = isSelf
-          ? 'Semalam aku jaga diriku sendiri dan fitnah ke aku gagal. Aku aman!'
-          : `Semalam aku jaga ${lockedName} dan fitnah ke dia gagal. ${lockedName} aman!`;
+          ? 'Semalam aku kunci otorisasi transaksiku sendiri dan fitnah ke aku gagal. Aku aman!'
+          : `Semalam aku kunci otorisasi transaksi ${lockedName} dan fitnah ke dia gagal. ${lockedName} aman!`;
       } else if (report?.isCensored) {
         body = 'Laporanku semalam diacak! Hati-hati waktu voting ya.';
       } else {
         body = isSelf
-          ? 'Semalam aku jaga diriku sendiri, aman tidak ada fitnah.'
-          : `Semalam aku jaga ${lockedName}, aman tidak ada fitnah.`;
+          ? 'Semalam aku kunci otorisasi transaksiku sendiri, aman.'
+          : `Semalam aku kunci otorisasi transaksi ${lockedName}, aman.`;
       }
     } else {
       if (report && !report.isCensored && report.isSuspiciousResult && report.targetName) {

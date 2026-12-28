@@ -252,7 +252,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             {ruleMode === 'basic' ? (
               <ol className="text-[11px] text-slate-300 space-y-0.5 leading-snug list-decimal list-inside">
                 <li>Ada koruptor di kantor yang tiap malam mencuri kas.</li>
-                <li>Tiap malam, setiap peran punya 1 aksi simpel (cek, jaga, bobol kas, atau fitnah).</li>
+                <li>Tiap malam, setiap peran punya 1 aksi simpel (cek, tahan pencairan, bobol kas, atau tandai tumbal).</li>
                 <li>Tiap siang, diskusi singkat lalu voting pecat 1 orang.</li>
               </ol>
             ) : (

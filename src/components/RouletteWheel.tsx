@@ -87,8 +87,17 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
       ctx.rotate(start + sliceAngle / 2);
       ctx.textAlign = 'right';
       ctx.fillStyle = isSelected ? '#fef3c7' : '#cbd5e1';
-      ctx.font = '600 11px "IBM Plex Mono", monospace';
-      ctx.fillText(role.shortName.toUpperCase(), radius - 14, 4);
+      const label = role.shortName.toUpperCase();
+      const outerAnchor = radius - 8;
+      const innerSafe = 32; // center hub radius 22 + padding
+      const maxWidth = outerAnchor - innerSafe;
+      let fontSize = label.length > 8 ? 9.5 : 11;
+      ctx.font = `600 ${fontSize}px "IBM Plex Mono", monospace`;
+      while (ctx.measureText(label).width > maxWidth && fontSize > 7) {
+        fontSize -= 0.5;
+        ctx.font = `600 ${fontSize}px "IBM Plex Mono", monospace`;
+      }
+      ctx.fillText(label, outerAnchor, 4);
       ctx.restore();
     });
 
