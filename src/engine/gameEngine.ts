@@ -848,7 +848,7 @@ export function resolveVoteMulti(
       opinionDropped ? ` Opini Audit turun menjadi ${newOpinion}!` : ' Opini Audit tetap aman.'
     }`;
   } else {
-    resultBody = `Sidang berakhir SERI / ABSTAIN (${abstainCount} abstain). Tidak ada pegawai di-PHK. Opini Audit turun menjadi ${newOpinion}!`;
+    resultBody = `VOTING SEIMBANG — TIDAK ADA YANG DI-PHK (${abstainCount} abstain). Opini Audit turun menjadi ${newOpinion}.`;
   }
 
   const voteStreamItem: StreamItem = {

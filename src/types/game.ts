@@ -158,6 +158,7 @@ export interface GameState {
   isMultiplayer?: boolean;
   roomCode?: string;
   hrdSidakUsed: boolean;
+  dayCountdownEndAt?: number | null;
   selectedTargetId: string | null;
   selectedFraudSchemeId: FraudSchemeId | null;
   currentMemo: MorningMemo | null;

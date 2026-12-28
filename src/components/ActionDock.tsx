@@ -4,7 +4,6 @@ import {
   Clock,
   Eye,
   FastForward,
-  Gavel,
   Moon,
   Send,
   ShieldAlert,
@@ -21,6 +20,7 @@ interface ActionDockProps {
   isHost: boolean;
   hasSubmittedPhaseAction: boolean;
   phaseProgress: { submitted: number; total: number } | null;
+  daySecondsLeft: number | null;
   selectedFraudSchemeId: FraudSchemeId | null;
   onSelectFraudScheme: (id: FraudSchemeId) => void;
   onSubmitNightAction: () => void;
@@ -28,7 +28,6 @@ interface ActionDockProps {
   onProceedToDay: () => void;
   onSendChat: (text: string) => void;
   onUseHrdSidak: () => void;
-  onProceedToVote: () => void;
   onSubmitVote: (abstain: boolean) => void;
   onForceResolveVote: () => void;
 }
@@ -39,6 +38,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   isHost,
   hasSubmittedPhaseAction,
   phaseProgress,
+  daySecondsLeft,
   selectedFraudSchemeId,
   onSelectFraudScheme,
   onSubmitNightAction,
@@ -46,7 +46,6 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   onProceedToDay,
   onSendChat,
   onUseHrdSidak,
-  onProceedToVote,
   onSubmitVote,
   onForceResolveVote,
 }) => {
@@ -58,44 +57,33 @@ export const ActionDock: React.FC<ActionDockProps> = ({
 
   if (!human.isAlive && state.phase !== 'GAME_OVER') {
     return (
-      <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-3 flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-xs font-mono-ledger text-red-400">
-          Kamu sudah DI-PHK. Kamu hanya bisa memantau jalannya sidang.
-        </span>
+      <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-3 flex items-center justify-between gap-2">
+        <span className="text-xs font-mono-ledger text-red-400">DI-PHK • Mode Penonton</span>
         {canControlPhase && state.phase === 'NIGHT' && (
           <button
             type="button"
             onClick={isMultiplayer ? onForceResolveNight : onSubmitNightAction}
-            className="px-3 py-2 rounded bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white cursor-pointer"
+            className="px-3 py-1.5 rounded-md bg-slate-700 hover:bg-slate-600 text-xs font-bold text-white cursor-pointer"
           >
-            {isMultiplayer ? 'Paksa Selesaikan Malam' : 'Lanjutkan Malam'}
+            Lanjut Malam
           </button>
         )}
         {canControlPhase && state.phase === 'MORNING' && (
           <button
             type="button"
             onClick={onProceedToDay}
-            className="px-3 py-2 rounded bg-amber-600 hover:bg-amber-500 text-xs font-bold text-slate-950 cursor-pointer"
+            className="px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-500 text-xs font-bold text-slate-950 cursor-pointer"
           >
-            Lanjut Debat
-          </button>
-        )}
-        {canControlPhase && state.phase === 'DAY' && (
-          <button
-            type="button"
-            onClick={onProceedToVote}
-            className="px-3 py-2 rounded bg-amber-600 hover:bg-amber-500 text-xs font-bold text-slate-950 cursor-pointer"
-          >
-            Buka Voting
+            Mulai Sidang
           </button>
         )}
         {canControlPhase && state.phase === 'VOTE' && (
           <button
             type="button"
             onClick={isMultiplayer ? onForceResolveVote : () => onSubmitVote(true)}
-            className="px-3 py-2 rounded bg-red-700 hover:bg-red-600 text-xs font-bold text-white cursor-pointer"
+            className="px-3 py-1.5 rounded-md bg-red-700 hover:bg-red-600 text-xs font-bold text-white cursor-pointer"
           >
-            {isMultiplayer ? 'Paksa Hitung Suara' : 'Lihat Hasil Voting'}
+            Hitung Suara
           </button>
         )}
       </footer>
@@ -105,22 +93,21 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   if (state.phase === 'NIGHT') {
     if (isMultiplayer && hasSubmittedPhaseAction) {
       return (
-        <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-3 flex items-center justify-between gap-2 flex-wrap">
+        <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-mono-ledger text-amber-300">
             <Clock className="w-4 h-4 animate-pulse" />
             <span>
-              Aksi malam terkunci! Menunggu pemain lain
-              {phaseProgress ? ` (${phaseProgress.submitted}/${phaseProgress.total} pemain)` : '...'}
+              Terkunci {phaseProgress ? `(${phaseProgress.submitted}/${phaseProgress.total})` : '...'}
             </span>
           </div>
           {isHost && (
             <button
               type="button"
               onClick={onForceResolveNight}
-              className="px-3 py-1.5 rounded bg-[#1d2533] hover:bg-[#273245] border border-[#334155] text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5 text-amber-400" />
-              <span>Paksa Lanjut</span>
+              <span>Paksa</span>
             </button>
           )}
         </footer>
@@ -129,19 +116,8 @@ export const ActionDock: React.FC<ActionDockProps> = ({
 
     if (role.choosesFraudScheme) {
       return (
-        <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-2.5 sm:p-3 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-mono-ledger text-red-400 font-bold flex items-center gap-1.5">
-              <Moon className="w-3.5 h-3.5" />
-              JURNAL SILUMAN — Pilih 1 Skema Fraud:
-            </span>
-            {isMultiplayer && phaseProgress && (
-              <span className="text-[10px] font-mono-ledger text-slate-400">
-                Siap: {phaseProgress.submitted}/{phaseProgress.total}
-              </span>
-            )}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-1.5">
+        <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-2.5 space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
             {FRAUD_SCHEME_LIST.map((s) => {
               const active = selectedFraudSchemeId === s.id;
               return (
@@ -152,16 +128,14 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                     soundEngine.playClick();
                     onSelectFraudScheme(s.id);
                   }}
-                  className={`p-2 rounded border text-left transition cursor-pointer ${
+                  className={`p-2 rounded-md border text-left transition cursor-pointer ${
                     active
-                      ? 'bg-red-950/60 border-red-500 text-red-100'
-                      : 'bg-[#161c26] border-[#263042] text-slate-300 hover:border-slate-500'
+                      ? 'bg-red-950/75 border-red-500 text-red-100'
+                      : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-600'
                   }`}
                 >
-                  <div className="text-[11px] font-bold leading-tight truncate">{s.name}</div>
-                  <div className="text-[10px] font-mono-ledger text-red-400">
-                    -Rp {s.cashLoss} Jt
-                  </div>
+                  <div className="font-heading text-[11px] font-bold truncate">{s.name}</div>
+                  <div className="text-[10px] font-mono-ledger text-red-400">-Rp {s.cashLoss} Jt</div>
                 </button>
               );
             })}
@@ -170,40 +144,27 @@ export const ActionDock: React.FC<ActionDockProps> = ({
             type="button"
             disabled={!selectedFraudSchemeId}
             onClick={onSubmitNightAction}
-            className="w-full py-2 rounded bg-red-700 hover:bg-red-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-xs sm:text-sm tracking-wide cursor-pointer transition"
+            className="w-full py-2.5 rounded-md bg-red-700 hover:bg-red-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-heading font-bold text-xs tracking-wider cursor-pointer transition"
           >
-            {selectedFraudSchemeId
-              ? 'KUNCI SKEMA FRAUD MALAM INI'
-              : 'PILIH 1 SKEMA FRAUD DI ATAS'}
+            {selectedFraudSchemeId ? 'EKSEKUSI FRAUD' : 'PILIH SKEMA FRAUD'}
           </button>
         </footer>
       );
     }
 
     return (
-      <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-2.5 sm:p-3 space-y-2">
-        <div className="text-xs text-slate-300 flex items-center justify-between gap-2">
-          <span className="truncate">
-            <strong className="text-amber-400 font-mono-ledger">{role.abilityName}:</strong>{' '}
-            {role.nightPrompt}
-          </span>
-          {isMultiplayer && phaseProgress && (
-            <span className="text-[10px] font-mono-ledger text-slate-400 shrink-0">
-              Siap: {phaseProgress.submitted}/{phaseProgress.total}
-            </span>
-          )}
-        </div>
+      <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-2.5">
         <button
           type="button"
           disabled={!selectedTarget}
           onClick={onSubmitNightAction}
-          className="w-full py-2.5 rounded bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+          className="w-full py-2.5 rounded-md bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
         >
           <Moon className="w-4 h-4" />
           <span>
             {selectedTarget
-              ? `JALANKAN ${role.abilityName.toUpperCase()} PADA ${selectedTarget.name.toUpperCase()}`
-              : 'TAP 1 KARTU PEGAWAI DI ATAS UNTUK MEMILIH TARGET'}
+              ? `${role.abilityName.toUpperCase()} → ${selectedTarget.name.replace(' (Bot)', '').toUpperCase()}`
+              : `TAP 1 PEGAWAI (${role.abilityName})`}
           </span>
         </button>
       </footer>
@@ -213,19 +174,19 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   if (state.phase === 'MORNING') {
     if (!canControlPhase) {
       return (
-        <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-3 text-center text-xs font-mono-ledger text-amber-300">
-          Baca Memo Audit Pagi &amp; Laporan Rahasiamu. Menunggu Host membuka Debat Siang...
+        <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-3 text-center text-xs font-mono-ledger text-amber-300">
+          Menunggu Host memulai sidang...
         </footer>
       );
     }
     return (
-      <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-3">
+      <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-2.5">
         <button
           type="button"
           onClick={onProceedToDay}
-          className="w-full py-2.5 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+          className="w-full py-2.5 rounded-md bg-amber-600 hover:bg-amber-500 text-slate-950 font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
         >
-          <span>MASUK RUANG REKONSILIASI &amp; DEBAT SIANG</span>
+          <span>MULAI SIDANG DEBAT</span>
           <ArrowRight className="w-4 h-4" />
         </button>
       </footer>
@@ -241,57 +202,39 @@ export const ActionDock: React.FC<ActionDockProps> = ({
       setChatInput('');
     };
 
-    const quickAlibi = () => {
-      onSendChat(
-        `Alibi bagianku bersih. Mari fokus cocokkan kronologi pada rantai ${chain} sebelum voting.`
-      );
-    };
-
-    const quickAccuse = () => {
-      if (selectedTarget) {
-        onSendChat(
-          `Aku mencurigai ${selectedTarget.name}! Tolong jelaskan posisi dan alibimu terkait kasus pagi ini.`
-        );
-      } else {
-        onSendChat(
-          `Ada yang menyembunyikan sesuatu di rantai ${chain}. Siapa yang tidak punya bukti kuat?`
-        );
-      }
-    };
-
-    const quickWarn = () => {
-      onSendChat(
-        'Waspada Stempel Palsu! Jangan langsung auto-vote satu nama tanpa mencocokkan laporan divisi lain.'
-      );
-    };
-
     const canSidak =
       human.roleId === 'hrd_kepatuhan' && !state.hrdSidakUsed && Boolean(selectedTarget);
 
     return (
-      <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-2.5 space-y-2">
+      <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-2.5 space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            onClick={quickAlibi}
-            className="px-2 py-1 rounded bg-[#1a222e] hover:bg-[#242f40] border border-[#2c384d] text-[11px] text-emerald-300 font-medium cursor-pointer"
+            onClick={() => onSendChat(`Alibiku bersih. Fokus ke rantai ${chain}.`)}
+            className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-heading font-semibold text-emerald-300 cursor-pointer"
           >
-            Klaim Alibi
+            Alibi Bersih
           </button>
           <button
             type="button"
-            onClick={quickAccuse}
-            className="px-2 py-1 rounded bg-[#1a222e] hover:bg-[#242f40] border border-[#2c384d] text-[11px] text-red-300 font-medium cursor-pointer"
+            onClick={() =>
+              onSendChat(
+                selectedTarget
+                  ? `Aku curiga ${selectedTarget.name.replace(' (Bot)', '')}! Mana alibimu?`
+                  : `Siapa yang janggal di rantai ${chain}?`
+              )
+            }
+            className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-heading font-semibold text-red-300 cursor-pointer"
           >
-            {selectedTarget ? `Tuduh ${selectedTarget.name}` : 'Tuduh Target'}
+            {selectedTarget ? `Tuduh ${selectedTarget.name.replace(' (Bot)', '')}` : 'Tuduh'}
           </button>
           <button
             type="button"
-            onClick={quickWarn}
-            className="px-2 py-1 rounded bg-[#1a222e] hover:bg-[#242f40] border border-[#2c384d] text-[11px] text-amber-300 font-medium flex items-center gap-1 cursor-pointer"
+            onClick={() => onSendChat('Waspada Stempel Palsu!')}
+            className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-heading font-semibold text-amber-300 flex items-center gap-1 cursor-pointer"
           >
             <ShieldAlert className="w-3 h-3" />
-            <span>Waspada Pemalsuan</span>
+            <span>Stempel Palsu</span>
           </button>
 
           {human.roleId === 'hrd_kepatuhan' && !state.hrdSidakUsed && (
@@ -299,30 +242,17 @@ export const ActionDock: React.FC<ActionDockProps> = ({
               type="button"
               disabled={!canSidak}
               onClick={onUseHrdSidak}
-              className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-              title="Tap 1 pegawai di atas lalu klik untuk membuka log aksesnya ke seluruh sidang (1x)"
+              className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-[11px] font-heading font-bold flex items-center gap-1 cursor-pointer"
             >
               <Eye className="w-3 h-3" />
-              <span>
-                {selectedTarget ? `Sidak ${selectedTarget.name}` : 'Sidak Absensi (Pilih Target)'}
-              </span>
+              <span>{selectedTarget ? `Sidak ${selectedTarget.name.replace(' (Bot)', '')}` : 'Sidak (1x)'}</span>
             </button>
           )}
 
-          {canControlPhase ? (
-            <button
-              type="button"
-              onClick={onProceedToVote}
-              className="ml-auto px-2.5 py-1 rounded bg-red-700 hover:bg-red-600 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-            >
-              <Gavel className="w-3 h-3" />
-              <span>{isMultiplayer ? 'Buka Sidang Voting' : 'Lanjut ke Voting'}</span>
-            </button>
-          ) : (
-            <span className="ml-auto text-[10px] font-mono-ledger text-slate-400">
-              Host akan membuka Voting
-            </span>
-          )}
+          <span className="ml-auto text-[11px] font-mono-ledger text-slate-400 flex items-center gap-1">
+            <Clock className="w-3 h-3 text-amber-400" />
+            <span>Voting: {daySecondsLeft ?? 0}d</span>
+          </span>
         </div>
 
         <form onSubmit={handleSend} className="flex items-center gap-2">
@@ -330,15 +260,15 @@ export const ActionDock: React.FC<ActionDockProps> = ({
             type="text"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
-            placeholder="Ketik argumen audit atau sanggahan alibi..."
-            className="flex-1 px-3 py-2 rounded bg-[#0e1116] border border-[#2a3446] text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+            placeholder="Ketik pesan sidang..."
+            className="flex-1 px-3 py-2 rounded-md bg-slate-950/90 border border-slate-700/80 text-xs sm:text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
           />
           <button
             type="submit"
-            className="px-3 py-2 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1 cursor-pointer"
+            className="p-2 sm:px-3.5 rounded-md bg-amber-600 hover:bg-amber-500 text-slate-950 font-heading font-bold text-xs flex items-center gap-1 cursor-pointer transition"
+            aria-label="Kirim"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Kirim</span>
+            <Send className="w-4 h-4" />
           </button>
         </form>
       </footer>
@@ -348,22 +278,21 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   // VOTE phase
   if (isMultiplayer && hasSubmittedPhaseAction) {
     return (
-      <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-3 flex items-center justify-between gap-2 flex-wrap">
+      <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-mono-ledger text-amber-300">
           <Clock className="w-4 h-4 animate-pulse" />
           <span>
-            Suaramu sudah masuk! Menunggu pemain lain
-            {phaseProgress ? ` (${phaseProgress.submitted}/${phaseProgress.total} suara)` : '...'}
+            Suara masuk {phaseProgress ? `(${phaseProgress.submitted}/${phaseProgress.total})` : '...'}
           </span>
         </div>
         {isHost && (
           <button
             type="button"
             onClick={onForceResolveVote}
-            className="px-3 py-1.5 rounded bg-red-700 hover:bg-red-600 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-1.5 rounded-md bg-red-700 hover:bg-red-600 text-xs font-bold text-white flex items-center gap-1 cursor-pointer"
           >
             <FastForward className="w-3.5 h-3.5" />
-            <span>Paksa Hitung Suara</span>
+            <span>Hitung</span>
           </button>
         )}
       </footer>
@@ -371,33 +300,25 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   }
 
   return (
-    <footer className="shrink-0 bg-[#11151c] border-t border-[#242e3f] p-2.5 sm:p-3 space-y-2">
-      <div className="text-xs text-slate-300 font-mono-ledger flex items-center justify-between">
-        <span>SIDANG OPNAME — Pilih 1 tersangka untuk DI-PHK atau Abstain:</span>
-        {isMultiplayer && phaseProgress && (
-          <span className="text-[10px] text-amber-300">
-            Suara: {phaseProgress.submitted}/{phaseProgress.total}
-          </span>
-        )}
-      </div>
+    <footer className="relative z-10 shrink-0 bg-[#0d1118]/95 backdrop-blur-md border-t border-slate-800/80 p-2.5">
       <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
           disabled={!selectedTarget}
           onClick={() => onSubmitVote(false)}
-          className="col-span-2 py-2.5 rounded bg-red-700 hover:bg-red-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+          className="col-span-2 py-2.5 rounded-md bg-red-700 hover:bg-red-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-heading font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
         >
           <UserX className="w-4 h-4" />
           <span>
             {selectedTarget
-              ? `VOTE PHK: ${selectedTarget.name.toUpperCase()}`
-              : 'TAP 1 PEGAWAI DI ATAS'}
+              ? `PHK ${selectedTarget.name.replace(' (Bot)', '').toUpperCase()}`
+              : 'TAP TARGET PHK'}
           </span>
         </button>
         <button
           type="button"
           onClick={() => onSubmitVote(true)}
-          className="py-2.5 rounded bg-[#1d2533] hover:bg-[#273245] border border-[#334155] text-slate-200 font-bold text-xs sm:text-sm cursor-pointer transition"
+          className="py-2.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-heading font-bold text-xs sm:text-sm cursor-pointer transition"
         >
           ABSTAIN
         </button>

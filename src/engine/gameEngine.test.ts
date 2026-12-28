@@ -318,4 +318,44 @@ describe('Siluman Akuntan — Core Game Engine', () => {
     expect(mpTwice).toBe(mpOnce);
     expect(mpTwice.opinion).toBe(mpOnce.opinion);
   });
+
+  it('fires ZERO players when voting ends in a tie (2-way tie)', () => {
+    // 7-player multiplayer match with all 7 humans so we control every single vote deterministically
+    const participants = Array.from({ length: 7 }, (_, i) => ({
+      id: `peer-${i + 1}`,
+      name: `Pemain ${i + 1}`,
+    }));
+    const state = initMultiplayerMatch({
+      roomCode: 'TIE123',
+      participants,
+      localPeerId: 'peer-1',
+      expansionEnabled: false,
+      rng: fixedRng,
+    });
+    const morning = resolveNightMulti(state, {}, fixedRng);
+    const voteState = { ...morning, phase: 'VOTE' as const };
+
+    const [p1, p2, p3, p4, p5, p6, p7] = voteState.players;
+    // 3 votes for p1, 3 votes for p2, 1 abstain -> exact 2-way tie!
+    const afterVote = resolveVoteMulti(
+      voteState,
+      {
+        [p1.id]: p2.id,
+        [p2.id]: p1.id,
+        [p3.id]: p1.id,
+        [p4.id]: p1.id,
+        [p5.id]: p2.id,
+        [p6.id]: p2.id,
+        [p7.id]: 'ABSTAIN',
+      },
+      null,
+      fixedRng
+    );
+
+    expect(afterVote.lastVoteTally?.isTie).toBe(true);
+    expect(afterVote.lastVoteTally?.eliminatedPlayerId).toBeNull();
+    expect(afterVote.players.every((p) => p.isAlive)).toBe(true);
+    const verdict = afterVote.stream.find((s) => s.kind === 'VOTE_RESULT');
+    expect(verdict?.body).toContain('VOTING SEIMBANG — TIDAK ADA YANG DI-PHK');
+  });
 });

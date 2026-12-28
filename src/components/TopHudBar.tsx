@@ -1,6 +1,7 @@
-import React from 'react';
-import { BookOpen, Menu, Moon, Sun, Sunrise, Gavel, Volume2, VolumeX, Flag } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Clock, Coins, Flag, Gavel, Menu, Moon, Sun, Sunrise, Volume2, VolumeX } from 'lucide-react';
 import { AuditOpinion, GamePhase } from '../types/game';
+import { SilumanLogo } from './BrandIcons';
 
 interface TopHudBarProps {
   day: number;
@@ -9,56 +10,38 @@ interface TopHudBarProps {
   opinion: AuditOpinion;
   cash: number;
   muted: boolean;
+  daySecondsLeft: number | null;
+  dayTotalSeconds: number;
   onToggleMute: () => void;
   onOpenGlossary: () => void;
   onOpenMobileCodex: () => void;
 }
 
-function getPhaseLabel(phase: GamePhase): { label: string; icon: React.ReactNode; color: string } {
+function getPhaseInfo(phase: GamePhase) {
   switch (phase) {
     case 'NIGHT':
-      return {
-        label: 'MALAM',
-        icon: <Moon className="w-3.5 h-3.5 text-indigo-300" />,
-        color: 'text-indigo-200',
-      };
+      return { label: 'MALAM', icon: <Moon className="w-3.5 h-3.5 text-indigo-300" />, cls: 'text-indigo-200 border-indigo-500/40 bg-indigo-950/50' };
     case 'MORNING':
-      return {
-        label: 'MEMO PAGI',
-        icon: <Sunrise className="w-3.5 h-3.5 text-amber-400" />,
-        color: 'text-amber-300',
-      };
+      return { label: 'MEMO', icon: <Sunrise className="w-3.5 h-3.5 text-amber-400" />, cls: 'text-amber-300 border-amber-500/40 bg-amber-950/50' };
     case 'DAY':
-      return {
-        label: 'DEBAT SIANG',
-        icon: <Sun className="w-3.5 h-3.5 text-amber-300" />,
-        color: 'text-amber-200',
-      };
+      return { label: 'SIDANG', icon: <Sun className="w-3.5 h-3.5 text-amber-300" />, cls: 'text-amber-200 border-amber-500/40 bg-amber-950/40' };
     case 'VOTE':
-      return {
-        label: 'SIDANG PHK',
-        icon: <Gavel className="w-3.5 h-3.5 text-red-400" />,
-        color: 'text-red-300',
-      };
+      return { label: 'VOTING', icon: <Gavel className="w-3.5 h-3.5 text-red-400" />, cls: 'text-red-300 border-red-500/50 bg-red-950/50' };
     default:
-      return {
-        label: 'TUTUP BUKU',
-        icon: <Flag className="w-3.5 h-3.5 text-emerald-400" />,
-        color: 'text-emerald-300',
-      };
+      return { label: 'SELESAI', icon: <Flag className="w-3.5 h-3.5 text-emerald-400" />, cls: 'text-emerald-300 border-emerald-500/40 bg-emerald-950/50' };
   }
 }
 
 function getOpinionStyle(opinion: AuditOpinion): string {
   switch (opinion) {
     case 'WTP':
-      return 'bg-emerald-950/70 text-emerald-300 border-emerald-700/70';
+      return 'bg-emerald-950/70 text-emerald-300 border-emerald-600/60';
     case 'WDP':
-      return 'bg-amber-950/70 text-amber-300 border-amber-700/70';
+      return 'bg-amber-950/70 text-amber-300 border-amber-600/60';
     case 'WDP-':
-      return 'bg-orange-950/70 text-orange-300 border-orange-700/70';
+      return 'bg-orange-950/70 text-orange-300 border-orange-600/60';
     case 'PAILIT':
-      return 'bg-red-950/80 text-red-300 border-red-700';
+      return 'bg-red-950/80 text-red-300 border-red-600';
   }
 }
 
@@ -69,77 +52,132 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   opinion,
   cash,
   muted,
+  daySecondsLeft,
+  dayTotalSeconds,
   onToggleMute,
   onOpenGlossary,
   onOpenMobileCodex,
 }) => {
-  const phaseInfo = getPhaseLabel(phase);
+  const prevCashRef = useRef(cash);
+  const [cashHit, setCashHit] = useState(false);
+
+  useEffect(() => {
+    if (cash < prevCashRef.current) {
+      setCashHit(true);
+      const t = window.setTimeout(() => setCashHit(false), 600);
+      prevCashRef.current = cash;
+      return () => window.clearTimeout(t);
+    }
+    prevCashRef.current = cash;
+  }, [cash]);
+
+  const info = getPhaseInfo(phase);
+  const showTimer = phase === 'DAY' && daySecondsLeft !== null;
+  const pct = showTimer ? Math.max(0, Math.min(100, (daySecondsLeft / dayTotalSeconds) * 100)) : 0;
+  const isUrgent = showTimer && daySecondsLeft <= 5;
+
+  const formatTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
 
   return (
-    <header className="shrink-0 bg-[#11151c] border-b border-[#242e3f] px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2">
-      {/* Left: Mobile Codex button + Phase/Day */}
-      <div className="flex items-center gap-2 min-w-0">
-        <button
-          type="button"
-          onClick={onOpenMobileCodex}
-          className="lg:hidden p-1.5 rounded bg-[#1a212d] border border-[#2a3446] text-slate-300 hover:text-white cursor-pointer"
-          aria-label="Buka Role Codex"
-        >
-          <Menu className="w-4 h-4" />
-        </button>
+    <header className="relative z-10 shrink-0 bg-[#0d1118]/90 backdrop-blur-md border-b border-slate-800/80">
+      <div className="px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2">
+        {/* Left: Codex + Brand + Phase */}
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMobileCodex}
+            className="lg:hidden p-1.5 rounded-md bg-slate-900/90 border border-slate-700/80 text-slate-300 hover:text-white cursor-pointer"
+            aria-label="Codex"
+          >
+            <Menu className="w-4 h-4" />
+          </button>
 
-        <div className="flex items-center gap-1.5 bg-[#171d27] border border-[#263042] rounded px-2 py-1">
-          {phaseInfo.icon}
-          <span className={`text-[11px] sm:text-xs font-mono-ledger font-bold truncate ${phaseInfo.color}`}>
-            HARI {day}/{maxDays} • {phaseInfo.label}
-          </span>
+          <SilumanLogo className="hidden sm:block w-7 h-7 shrink-0" />
+
+          <div className={`flex items-center gap-1.5 rounded-md border px-2 py-1 ${info.cls}`}>
+            {info.icon}
+            <span className="text-[11px] font-mono-ledger font-bold tracking-wide">
+              H{day}/{maxDays} • {info.label}
+            </span>
+          </div>
+        </div>
+
+        {/* Center: Countdown (DAY) + Opinion + Cash */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {showTimer && (
+            <div
+              className={`px-2.5 py-1 rounded-md border font-mono-ledger text-xs font-bold flex items-center gap-1.5 transition ${
+                isUrgent
+                  ? 'bg-red-950/90 border-red-500 text-red-200 animate-urgent-tick'
+                  : 'bg-amber-950/60 border-amber-600/70 text-amber-300'
+              }`}
+              title="Countdown Sidang menuju Voting"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>{formatTimer(daySecondsLeft)}</span>
+            </div>
+          )}
+
+          <div
+            className={`px-2 py-1 rounded-md border text-[11px] font-mono-ledger font-bold ${getOpinionStyle(
+              opinion
+            )}`}
+            title="Opini Audit"
+          >
+            {opinion}
+          </div>
+
+          <div
+            className={`px-2 py-1 rounded-md border text-[11px] font-mono-ledger font-bold flex items-center gap-1 ${
+              cash <= 300
+                ? 'bg-red-950/60 text-red-300 border-red-700/80'
+                : 'bg-slate-900/80 text-amber-300 border-slate-700/80'
+            } ${cashHit ? 'animate-cash-hit' : ''}`}
+            title="Sisa Kas Perusahaan"
+          >
+            <Coins className="w-3.5 h-3.5 shrink-0" />
+            <span>{cash} Jt</span>
+          </div>
+        </div>
+
+        {/* Right: Compact Icon Buttons */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenGlossary}
+            className="p-1.5 rounded-md bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-amber-400 cursor-pointer transition"
+            title="Glosarium"
+            aria-label="Glosarium"
+          >
+            <BookOpen className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            className="p-1.5 rounded-md bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white cursor-pointer transition"
+            title={muted ? 'Suara Mati' : 'Suara Aktif'}
+            aria-label="Toggle Audio"
+          >
+            {muted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
+          </button>
         </div>
       </div>
 
-      {/* Center: Audit Opinion + Cash */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        <div
-          className={`px-2 py-1 rounded border text-[11px] sm:text-xs font-mono-ledger font-bold ${getOpinionStyle(
-            opinion
-          )}`}
-          title="Opini Audit Perusahaan"
-        >
-          OPINI: {opinion}
+      {/* Sleek Countdown Progress Bar during DAY */}
+      {showTimer && (
+        <div className="h-1 w-full bg-slate-900 overflow-hidden">
+          <div
+            className={`h-full transition-all duration-300 ${
+              isUrgent ? 'bg-red-500' : 'bg-amber-500'
+            }`}
+            style={{ width: `${pct}%` }}
+          />
         </div>
-        <div
-          className={`px-2 py-1 rounded border text-[11px] sm:text-xs font-mono-ledger font-bold ${
-            cash <= 300
-              ? 'bg-red-950/60 text-red-300 border-red-800/70'
-              : 'bg-[#171d27] text-amber-300 border-[#2b364a]'
-          }`}
-          title="Sisa Kas Perusahaan"
-        >
-          Rp {cash.toLocaleString('id-ID')} Jt
-        </div>
-      </div>
-
-      {/* Right: Index/Glossary + Mute */}
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onOpenGlossary}
-          className="px-2 py-1.5 rounded bg-[#1a212d] hover:bg-[#232c3b] border border-[#2a3446] text-slate-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-          title="Buka Index & Glosarium"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-          <span className="hidden sm:inline">Index</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleMute}
-          className="p-1.5 rounded bg-[#1a212d] hover:bg-[#232c3b] border border-[#2a3446] text-slate-300 hover:text-white cursor-pointer"
-          title={muted ? 'Aktifkan Suara' : 'Bisukan Suara'}
-          aria-label={muted ? 'Aktifkan Suara' : 'Bisukan Suara'}
-        >
-          {muted ? <VolumeX className="w-4 h-4 text-red-400" /> : <Volume2 className="w-4 h-4" />}
-        </button>
-      </div>
+      )}
     </header>
   );
 };

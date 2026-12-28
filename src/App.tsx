@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionDock } from './components/ActionDock';
+import { RoleEmblem, SilumanLogo } from './components/BrandIcons';
 import { GameOverModal } from './components/GameOverModal';
 import { GlossaryModal } from './components/GlossaryModal';
 import { LobbyScreen } from './components/LobbyScreen';
+import { PhaseBanner } from './components/PhaseBanner';
 import { PlayerGrid } from './components/PlayerGrid';
 import { RoleCodexSidebar } from './components/RoleCodexSidebar';
 import { RouletteWheel } from './components/RouletteWheel';
@@ -28,12 +30,31 @@ import {
 } from './services/multiplayer';
 import {
   FraudSchemeId,
+  GamePhase,
   GameState,
   NightActionSubmission,
   RoleId,
   StreamItem,
 } from './types/game';
 import { soundEngine } from './utils/sound';
+
+const SOLO_DAY_SECONDS = 30;
+const MULTI_DAY_SECONDS = 60;
+
+function getPhaseBgClass(phase: GamePhase | undefined): string {
+  switch (phase) {
+    case 'NIGHT':
+      return 'bg-phase-night';
+    case 'MORNING':
+      return 'bg-phase-morning';
+    case 'DAY':
+      return 'bg-phase-day';
+    case 'VOTE':
+      return 'bg-phase-vote';
+    default:
+      return 'bg-phase-lobby';
+  }
+}
 
 export function App() {
   const [localPeerId] = useState<string>(() => getOrCreatePeerId());
@@ -43,6 +64,15 @@ export function App() {
   const [muted, setMuted] = useState(false);
   const [selectedFraudSchemeId, setSelectedFraudSchemeId] = useState<FraudSchemeId | null>(null);
   const [humanAccusedHint, setHumanAccusedHint] = useState<string | null>(null);
+
+  // Cinematic Phase Transition Banner
+  const [bannerVisible, setBannerVisible] = useState(false);
+  const lastBannerKeyRef = useRef<string>('');
+
+  // Courtroom DAY Countdown Timer
+  const [daySecondsLeft, setDaySecondsLeft] = useState<number | null>(null);
+  const lastTickSecondRef = useRef<number | null>(null);
+  const autoVoteTriggeredDayRef = useRef<number | null>(null);
 
   // Multiplayer room & sync state
   const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
@@ -56,7 +86,6 @@ export function App() {
     null
   );
 
-  // Host-only authoritative refs for collecting multiplayer submissions
   const gameStateRef = useRef<GameState | null>(null);
   const isRoomHostRef = useRef<boolean>(false);
   const pendingNightRef = useRef<Record<string, NightActionSubmission>>({});
@@ -73,6 +102,19 @@ export function App() {
   useEffect(() => {
     isRoomHostRef.current = isRoomHost;
   }, [isRoomHost]);
+
+  // Trigger dramatic phase banner on phase/day change
+  useEffect(() => {
+    if (!gameState || (gameState.isMultiplayer && !mpRouletteAccepted)) return;
+    if (gameState.phase === 'LOBBY' || gameState.phase === 'GAME_OVER') return;
+    const key = `${gameState.day}-${gameState.phase}`;
+    if (lastBannerKeyRef.current !== key) {
+      lastBannerKeyRef.current = key;
+      setBannerVisible(true);
+      const t = window.setTimeout(() => setBannerVisible(false), 1350);
+      return () => window.clearTimeout(t);
+    }
+  }, [gameState?.day, gameState?.phase, gameState?.isMultiplayer, mpRouletteAccepted]);
 
   const clearBotTimers = () => {
     botTimersRef.current.forEach((id) => window.clearTimeout(id));
@@ -95,6 +137,72 @@ export function App() {
     pendingVotesRef.current = {};
     multiplayerService.sendEvent({ type: 'STATE_SYNC', state: canonical });
   };
+
+  const triggerVotePhase = (curr: GameState) => {
+    if (curr.phase !== 'DAY') return;
+    clearBotTimers();
+    soundEngine.playGavel();
+    const voteState: GameState = {
+      ...curr,
+      phase: 'VOTE',
+      dayCountdownEndAt: null,
+      selectedTargetId: null,
+      stream: [
+        ...curr.stream,
+        {
+          id: `sys-vote-${curr.day}`,
+          day: curr.day,
+          phase: 'VOTE',
+          kind: 'SYSTEM',
+          title: `VOTING PHK • HARI ${curr.day}`,
+          body: 'Waktu debat habis. Tentukan PHK sekarang.',
+          timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    };
+
+    if (curr.isMultiplayer) {
+      broadcastStateSync(voteState);
+    } else {
+      setGameState(voteState);
+    }
+  };
+
+  // Automatic Courtroom Countdown Timer during DAY -> auto transitions to VOTE at 00:00
+  useEffect(() => {
+    if (!gameState || gameState.phase !== 'DAY' || !gameState.dayCountdownEndAt) {
+      setDaySecondsLeft(null);
+      lastTickSecondRef.current = null;
+      return;
+    }
+
+    const endAt = gameState.dayCountdownEndAt;
+    const currentDay = gameState.day;
+
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      setDaySecondsLeft(remaining);
+
+      if (remaining > 0 && remaining <= 5 && lastTickSecondRef.current !== remaining) {
+        lastTickSecondRef.current = remaining;
+        soundEngine.playTick(880);
+      }
+
+      if (remaining <= 0 && autoVoteTriggeredDayRef.current !== currentDay) {
+        autoVoteTriggeredDayRef.current = currentDay;
+        const latest = gameStateRef.current;
+        if (latest && latest.phase === 'DAY' && latest.day === currentDay) {
+          if (!latest.isMultiplayer || isRoomHostRef.current) {
+            triggerVotePhase(latest);
+          }
+        }
+      }
+    };
+
+    tick();
+    const interval = window.setInterval(tick, 250);
+    return () => window.clearInterval(interval);
+  }, [gameState?.phase, gameState?.day, gameState?.dayCountdownEndAt]);
 
   const hostCheckAndResolveNight = (state: GameState, force = false) => {
     if (state.phase !== 'NIGHT') return;
@@ -143,13 +251,14 @@ export function App() {
     broadcastStateSync(next);
   };
 
-  // Register Realtime broadcast event handler
   useEffect(() => {
     multiplayerService.setEventHandler((event: MultiplayerEvent) => {
       const curr = gameStateRef.current;
 
       if (event.type === 'MATCH_START') {
         clearBotTimers();
+        lastBannerKeyRef.current = '';
+        autoVoteTriggeredDayRef.current = null;
         const personalized = personalizeGameState(event.state, localPeerId);
         setGameState(personalized);
         setMpRouletteAccepted(false);
@@ -167,7 +276,7 @@ export function App() {
         setPhaseProgress(null);
         setSelectedFraudSchemeId(null);
         if (event.state.phase === 'MORNING') soundEngine.playMorningAlert();
-        if (event.state.phase === 'NIGHT' || event.state.phase === 'GAME_OVER') {
+        if (event.state.phase === 'VOTE' || event.state.phase === 'NIGHT' || event.state.phase === 'GAME_OVER') {
           soundEngine.playGavel();
         }
         return;
@@ -197,7 +306,6 @@ export function App() {
         return;
       }
 
-      // Host-only handlers for remote player submissions
       if (!isRoomHostRef.current || !curr) return;
 
       if (event.type === 'NIGHT_ACTION_SUBMIT' && curr.phase === 'NIGHT') {
@@ -239,9 +347,7 @@ export function App() {
         isHost: asHost,
         joinedAt: new Date().toISOString(),
       },
-      (list) => {
-        setParticipants(list);
-      },
+      (list) => setParticipants(list),
       (status) => setRoomStatus(status)
     );
     if (res.ok) {
@@ -268,6 +374,8 @@ export function App() {
     playerCount: number;
   }) => {
     clearBotTimers();
+    lastBannerKeyRef.current = '';
+    autoVoteTriggeredDayRef.current = null;
     setSelectedFraudSchemeId(null);
     setHumanAccusedHint(null);
     setMpRouletteAccepted(true);
@@ -282,6 +390,8 @@ export function App() {
   }) => {
     if (!activeRoomCode || !isRoomHost) return;
     clearBotTimers();
+    lastBannerKeyRef.current = '';
+    autoVoteTriggeredDayRef.current = null;
     pendingNightRef.current = {};
     pendingVotesRef.current = {};
     resolvedNightDayRef.current = null;
@@ -368,9 +478,13 @@ export function App() {
     clearBotTimers();
     soundEngine.playClick();
 
+    const durationSec = gameState.isMultiplayer ? MULTI_DAY_SECONDS : SOLO_DAY_SECONDS;
+    const countdownEndAt = Date.now() + durationSec * 1000;
+
     const dayState: GameState = {
       ...gameState,
       phase: 'DAY',
+      dayCountdownEndAt: countdownEndAt,
       selectedTargetId: null,
       stream: [
         ...gameState.stream,
@@ -379,8 +493,8 @@ export function App() {
           day: gameState.day,
           phase: 'DAY',
           kind: 'SYSTEM',
-          title: `REKONSILIASI & DEBAT SIANG — HARI ${gameState.day}`,
-          body: 'Cocokkan alibi Rantai 3 Divisi dan laporan rahasia sebelum masuk Sidang Voting PHK.',
+          title: `SIDANG DEBAT (${durationSec} DETIK) • HARI ${gameState.day}`,
+          body: 'Debat berjalan. Voting otomatis dibuka saat waktu habis.',
           timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
         },
       ],
@@ -392,9 +506,10 @@ export function App() {
       setGameState(dayState);
     }
 
-    // Stream AI bot debate messages (Host broadcasts them in Multiplayer)
+    // Pace AI bot messages naturally across the countdown window
     const botMsgs = generateBotDayMessages(dayState);
     botMsgs.forEach((msg, idx) => {
+      const delayMs = 1200 + idx * 3800;
       const timerId = window.setTimeout(() => {
         setGameState((curr) => {
           if (!curr || curr.phase !== 'DAY' || curr.day !== dayState.day) return curr;
@@ -404,7 +519,7 @@ export function App() {
         if (dayState.isMultiplayer) {
           multiplayerService.sendEvent({ type: 'CHAT_MSG', item: msg });
         }
-      }, 750 + idx * 1250);
+      }, delayMs);
       botTimersRef.current.push(timerId);
     });
   };
@@ -445,11 +560,7 @@ export function App() {
     }
 
     if (isRoomHost) {
-      const updated = applyHrdSidak(
-        gameState,
-        gameState.selectedTargetId,
-        gameState.humanPlayerId
-      );
+      const updated = applyHrdSidak(gameState, gameState.selectedTargetId, gameState.humanPlayerId);
       broadcastStateSync(updated);
     } else {
       multiplayerService.sendEvent({
@@ -457,35 +568,6 @@ export function App() {
         actorId: gameState.humanPlayerId,
         targetId: gameState.selectedTargetId,
       });
-    }
-  };
-
-  const handleProceedToVote = () => {
-    if (!gameState) return;
-    clearBotTimers();
-    soundEngine.playClick();
-    const voteState: GameState = {
-      ...gameState,
-      phase: 'VOTE',
-      selectedTargetId: null,
-      stream: [
-        ...gameState.stream,
-        {
-          id: `sys-vote-${gameState.day}`,
-          day: gameState.day,
-          phase: 'VOTE',
-          kind: 'SYSTEM',
-          title: `SIDANG OPNAME (VOTING PHK) — HARI ${gameState.day}`,
-          body: 'Pilih 1 tersangka untuk di-PHK atau Abstain. Salah PHK atau seri menurunkan Opini Audit!',
-          timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
-        },
-      ],
-    };
-
-    if (gameState.isMultiplayer) {
-      broadcastStateSync(voteState);
-    } else {
-      setGameState(voteState);
     }
   };
 
@@ -545,6 +627,8 @@ export function App() {
     ? gameState.players.find((p) => p.id === gameState.humanPlayerId) ?? gameState.players[0]
     : null;
 
+  const dayTotalSeconds = gameState?.isMultiplayer ? MULTI_DAY_SECONDS : SOLO_DAY_SECONDS;
+
   return (
     <>
       {!gameState ? (
@@ -563,19 +647,13 @@ export function App() {
           onStartMultiplayerMatch={handleStartMultiplayerMatch}
         />
       ) : gameState.isMultiplayer && !mpRouletteAccepted && localPlayer ? (
-        /* Multiplayer Deterministic 1x-Locked Roulette Reveal */
-        <div className="h-[100dvh] w-full flex flex-col items-center justify-center bg-[#0e1116] p-4">
-          <div className="w-full max-w-md rounded-lg bg-[#141922] border border-[#2c384d] p-5 space-y-4 text-center shadow-2xl">
-            <div>
-              <span className="audit-stamp text-[10px] text-amber-400 px-2 py-0.5 rounded-sm">
-                ROOM {gameState.roomCode} • PENGUNDIAN PERAN
-              </span>
-              <h2 className="text-lg font-extrabold text-slate-100 mt-2">
-                Putar Roda Identitas Rahasiamu
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Putar roda 1x untuk membuka jabatan rahasia milikmu di sidang ini.
-              </p>
+        <div className="bg-stage bg-phase-lobby h-[100dvh] w-full flex flex-col items-center justify-center p-4">
+          <div className="relative z-10 w-full max-w-sm rounded-xl bg-[#0e131c]/92 backdrop-blur-md border border-slate-700/80 p-5 space-y-4 text-center shadow-2xl">
+            <div className="flex flex-col items-center gap-1">
+              <SilumanLogo className="w-10 h-10" />
+              <div className="font-display text-base font-extrabold tracking-widest text-amber-300">
+                ROOM {gameState.roomCode}
+              </div>
             </div>
 
             <RouletteWheel
@@ -587,19 +665,22 @@ export function App() {
             />
 
             {mpRouletteLockedRole && (
-              <div className="p-3 rounded bg-[#10141b] border border-amber-500/70 text-left space-y-1">
-                <div className="text-xs font-mono-ledger text-amber-400 font-bold">
-                  {ROLES[mpRouletteLockedRole].name} ({ROLES[mpRouletteLockedRole].faction})
+              <div className="animate-card-in p-3 rounded-lg bg-slate-950/85 border border-amber-500/80 flex items-center gap-3 text-left">
+                <RoleEmblem roleId={mpRouletteLockedRole} className="w-9 h-9 shrink-0" />
+                <div>
+                  <div className="font-heading text-sm font-bold text-slate-100">
+                    {ROLES[mpRouletteLockedRole].name}
+                  </div>
+                  <div className="text-xs font-mono-ledger text-amber-400">
+                    {ROLES[mpRouletteLockedRole].abilityName}
+                  </div>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {ROLES[mpRouletteLockedRole].details}
-                </p>
               </div>
             )}
           </div>
         </div>
       ) : (
-        <div className="h-[100dvh] w-full flex overflow-hidden bg-[#0e1116]">
+        <div className={`bg-stage ${getPhaseBgClass(gameState.phase)} h-[100dvh] w-full flex overflow-hidden`}>
           <RoleCodexSidebar
             expansionEnabled={gameState.expansionEnabled}
             playerCount={gameState.playerCount}
@@ -608,7 +689,7 @@ export function App() {
             onCloseMobile={() => setMobileCodexOpen(false)}
           />
 
-          <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+          <main className="relative z-10 flex-1 min-w-0 h-full flex flex-col overflow-hidden">
             <TopHudBar
               day={gameState.day}
               maxDays={gameState.maxDays}
@@ -616,6 +697,8 @@ export function App() {
               opinion={gameState.opinion}
               cash={gameState.cash}
               muted={muted}
+              daySecondsLeft={daySecondsLeft}
+              dayTotalSeconds={dayTotalSeconds}
               onToggleMute={handleToggleMute}
               onOpenGlossary={() => setGlossaryOpen(true)}
               onOpenMobileCodex={() => setMobileCodexOpen(true)}
@@ -639,6 +722,7 @@ export function App() {
               isHost={isRoomHost}
               hasSubmittedPhaseAction={hasSubmittedPhaseAction}
               phaseProgress={phaseProgress}
+              daySecondsLeft={daySecondsLeft}
               selectedFraudSchemeId={selectedFraudSchemeId}
               onSelectFraudScheme={setSelectedFraudSchemeId}
               onSubmitNightAction={handleSubmitNightAction}
@@ -646,11 +730,12 @@ export function App() {
               onProceedToDay={handleProceedToDay}
               onSendChat={handleSendChat}
               onUseHrdSidak={handleUseHrdSidak}
-              onProceedToVote={handleProceedToVote}
               onSubmitVote={handleSubmitVote}
               onForceResolveVote={handleForceResolveVote}
             />
           </main>
+
+          <PhaseBanner phase={gameState.phase} day={gameState.day} visible={bannerVisible} />
 
           <GameOverModal
             state={gameState}

@@ -8,38 +8,235 @@
     width: 100%;
     overflow: hidden;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #0e1116;
-    color: #e6e9ef;
-  }
-
-  .font-mono-ledger {
-    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    background-color: #0a0d12;
+    color: #eceff4;
   }
 }
 
-/* Custom subtle ledger scrollbar for internal panels */
+.font-display {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+.font-heading {
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-mono-ledger {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Layered Atmospheric Phase Backgrounds */
+.bg-stage {
+  position: relative;
+  transition: background 0.7s ease;
+}
+
+.bg-stage::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.22;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.bg-stage::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(circle at 50% 45%, transparent 35%, rgba(5, 7, 11, 0.78) 100%);
+}
+
+.bg-phase-lobby {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(217, 119, 6, 0.16), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 85% 95%, rgba(30, 58, 138, 0.16), transparent 60%),
+    #0a0d12;
+}
+
+.bg-phase-night {
+  background:
+    radial-gradient(ellipse 75% 50% at 50% 0%, rgba(67, 56, 202, 0.22), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 15% 100%, rgba(15, 23, 42, 0.5), transparent 65%),
+    #070a12;
+}
+
+.bg-phase-morning {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(217, 119, 6, 0.22), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 90% 90%, rgba(120, 53, 15, 0.18), transparent 60%),
+    #100e0b;
+}
+
+.bg-phase-day {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(51, 65, 85, 0.28), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 80% 95%, rgba(146, 64, 14, 0.14), transparent 60%),
+    #0c1017;
+}
+
+.bg-phase-vote {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(185, 28, 28, 0.24), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 20% 95%, rgba(127, 29, 29, 0.18), transparent 60%),
+    #11090c;
+}
+
+/* Custom subtle ledger scrollbar */
 .ledger-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
-
 .ledger-scroll::-webkit-scrollbar-track {
-  background: #0e1116;
+  background: transparent;
 }
-
 .ledger-scroll::-webkit-scrollbar-thumb {
-  background: #2a3446;
-  border-radius: 3px;
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
 }
-
 .ledger-scroll::-webkit-scrollbar-thumb:hover {
-  background: #3d4b63;
+  background: rgba(148, 163, 184, 0.55);
 }
 
 .audit-stamp {
   border: 2px solid currentColor;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-family: 'IBM Plex Mono', monospace;
-  font-weight: 700;
+  font-family: 'Cinzel', 'JetBrains Mono', serif;
+  font-weight: 800;
+}
+
+/* GPU-accelerated 60fps Keyframe Animations */
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(2.4) rotate(-26deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-10deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-12deg);
+  }
+}
+
+@keyframes msgSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes phaseBannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(8px);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  82% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04) translateY(-6px);
+  }
+}
+
+@keyframes targetGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.65), 0 0 16px rgba(245, 158, 11, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.95), 0 0 24px rgba(245, 158, 11, 0.42);
+  }
+}
+
+@keyframes cashHit {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.12);
+    color: #f87171;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(2deg);
+  }
+}
+
+@keyframes urgentTick {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-msg-in {
+  animation: msgSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-in {
+  animation: cardEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-phase-banner {
+  animation: phaseBannerPop 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-target-glow {
+  animation: targetGlow 1.8s ease-in-out infinite;
+}
+
+.animate-cash-hit {
+  animation: cashHit 0.55s ease-out;
+}
+
+.animate-float-slow {
+  animation: floatSlow 6.5s ease-in-out infinite;
+}
+
+.animate-urgent-tick {
+  animation: urgentTick 0.6s ease-in-out infinite;
 }
