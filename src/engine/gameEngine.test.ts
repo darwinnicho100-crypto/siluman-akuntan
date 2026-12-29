@@ -5,9 +5,9 @@ import { GameState } from '../types/game';
 import { FRAUD_SCHEMES } from '../data/fraudSchemes';
 import { ROLES } from '../data/roles';
 import { personalizeGameState } from '../services/multiplayer';
-import { chooseBotHrdSidakTarget, generateBotDayMessages } from './botAI';
+import { chooseBotHrdSkorsingTarget, generateBotDayMessages } from './botAI';
 import {
-  applyHrdSidak,
+  applyHrdSkorsing,
   degradeOpinion,
   initMatch,
   initMultiplayerMatch,
@@ -20,20 +20,28 @@ import {
 
 const fixedRng = () => 0.1;
 
+function makeBots(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `lobby-bot-${i + 1}`,
+    name: `Bot ${i + 1}`,
+    initials: `B${i + 1}`,
+    avatarColor: '#3b82f6',
+  }));
+}
+
 describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
-  it('initializes a 7-player standard match with Rp 1.000 Jt and WTP opinion', () => {
+  it('initializes a 10-player match with Rp 1.000 Jt and WTP opinion', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'auditor_internal',
-      expansionEnabled: false,
       rng: fixedRng,
     });
 
-    expect(state.players).toHaveLength(7);
+    expect(state.players).toHaveLength(10);
     expect(state.cash).toBe(1000);
     expect(state.opinion).toBe('WTP');
     expect(state.phase).toBe('NIGHT');
-    expect(state.players.filter((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH')).toHaveLength(5);
+    expect(state.players.filter((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH')).toHaveLength(6);
     expect(state.players.filter((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'HITAM')).toHaveLength(2);
   });
 
@@ -122,18 +130,18 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     }
   });
 
-  it('HRD Bot automatically schedules 1x Sidak Absensi on Day 2+', () => {
+  it('HRD Bot automatically schedules 1x Skorsing on Day 2+', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'auditor_internal',
       rng: fixedRng,
     });
     const day2State = { ...state, day: 2, phase: 'DAY' as const };
-    const plan = chooseBotHrdSidakTarget(day2State, fixedRng);
+    const plan = chooseBotHrdSkorsingTarget(day2State, fixedRng);
     expect(plan).not.toBeNull();
-    const afterSidak = applyHrdSidak(day2State, plan!.targetId, plan!.actorId);
-    expect(afterSidak.hrdSidakUsed).toBe(true);
-    expect(afterSidak.stream.some((s) => s.kind === 'SIDAK_REVEAL')).toBe(true);
+    const afterSkors = applyHrdSkorsing(day2State, plan!.targetId, plan!.actorId);
+    expect(afterSkors.hrdSkorsingUsed).toBe(true);
+    expect(afterSkors.stream.some((s) => s.kind === 'SKORSING_NOTICE')).toBe(true);
   });
 
   it('fires ZERO players and keeps Audit Opinion SAFE on a 2-way tie vote', () => {
@@ -144,8 +152,8 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     const state = initMultiplayerMatch({
       roomCode: 'TIE123',
       participants,
+      bots: makeBots(10 - participants.length),
       localPeerId: 'peer-1',
-      expansionEnabled: false,
       rng: fixedRng,
     });
     const morning = resolveNightMulti(state, {}, fixedRng);
@@ -175,32 +183,35 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
   });
 
   it('only cancels firing for Abstain when >50% of alive voters abstain (keeping opinion safe)', () => {
-    const participants = Array.from({ length: 7 }, (_, i) => ({
+    const participants = Array.from({ length: 10 }, (_, i) => ({
       id: `peer-${i + 1}`,
       name: `Pemain ${i + 1}`,
     }));
     const state = initMultiplayerMatch({
       roomCode: 'ABS123',
       participants,
+      bots: [],
       localPeerId: 'peer-1',
-      expansionEnabled: false,
       rng: fixedRng,
     });
     const morning = resolveNightMulti(state, {}, fixedRng);
     const voteState = { ...morning, phase: 'VOTE' as const };
-    const [p1, p2, p3, p4, p5, p6, p7] = voteState.players;
+    const [p1, p2, p3, p4, p5, p6, p7, p8, p9, p10] = voteState.players;
 
-    // 4 abstains (> 3.5) -> quorum failed, 0 fired, opinion safe
+    // 6 abstains (> 5) -> quorum failed, 0 fired, opinion safe
     const failedQuorum = resolveVoteMulti(
       voteState,
       {
         [p1.id]: p2.id,
         [p2.id]: p1.id,
         [p3.id]: p1.id,
-        [p4.id]: 'ABSTAIN',
+        [p4.id]: p1.id,
         [p5.id]: 'ABSTAIN',
         [p6.id]: 'ABSTAIN',
         [p7.id]: 'ABSTAIN',
+        [p8.id]: 'ABSTAIN',
+        [p9.id]: 'ABSTAIN',
+        [p10.id]: 'ABSTAIN',
       },
       null,
       fixedRng
@@ -209,17 +220,20 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     expect(failedQuorum.lastVoteTally?.eliminatedPlayerId).toBeNull();
     expect(failedQuorum.opinion).toBe('WTP');
 
-    // 3 abstains (<= 3.5) and 2 votes for p1 vs 1 for p2 vs 1 for p3 -> p1 IS fired!
+    // 5 abstains (<= 5) and 3 votes for p1 -> p1 IS fired!
     const validPlurality = resolveVoteMulti(
       voteState,
       {
         [p1.id]: p2.id,
         [p2.id]: p1.id,
         [p3.id]: p1.id,
-        [p4.id]: p3.id,
-        [p5.id]: 'ABSTAIN',
+        [p4.id]: p1.id,
+        [p5.id]: p3.id,
         [p6.id]: 'ABSTAIN',
         [p7.id]: 'ABSTAIN',
+        [p8.id]: 'ABSTAIN',
+        [p9.id]: 'ABSTAIN',
+        [p10.id]: 'ABSTAIN',
       },
       null,
       fixedRng
@@ -232,8 +246,6 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'konsultan_eksternal',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: fixedRng,
     });
     const highSusp: typeof state.botSuspicion = {};
@@ -257,7 +269,13 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
       rng: fixedRng,
     });
     const afterNight = resolveNight(
-      { ...state, cash: 100 },
+      {
+        ...state,
+        cash: 100,
+        players: state.players.map((p) =>
+          p.roleId === 'petugas_pajak_independen' ? { ...p, isAlive: false } : p
+        ),
+      },
       { actorId: state.humanPlayerId, roleId: 'dalang_fraud', fraudSchemeId: 'vendor_fiktif' },
       fixedRng
     );
@@ -291,6 +309,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
         { id: 'peer-host', name: 'Darwin' },
         { id: 'peer-friend', name: 'Raka' },
       ],
+      bots: makeBots(8),
       localPeerId: 'peer-host',
       rng: fixedRng,
     });
@@ -363,7 +382,7 @@ describe('Siluman Akuntan — Mode Dasar (Default) vs Mode Pro', () => {
     expect(afterThirdWrongFire.wrongFires).toBe(3);
     expect(afterThirdWrongFire.phase).toBe('GAME_OVER');
     expect(afterThirdWrongFire.winner?.faction).toBe('HITAM');
-    expect(afterThirdWrongFire.winner?.title).toContain('SALAH PECAT 3x');
+    expect(afterThirdWrongFire.winner?.title).toContain('3X SALAH PECAT');
   });
 
   it('retains full SA 705 opinion & 3-Division Chain info in Mode Pro', () => {
@@ -391,6 +410,7 @@ describe('Siluman Akuntan — Mode Dasar (Default) vs Mode Pro', () => {
         { id: 'peer-1', name: 'Darwin' },
         { id: 'peer-2', name: 'Budi' },
       ],
+      bots: makeBots(8),
       localPeerId: 'peer-1',
     });
     expect(basicMp.ruleMode).toBe('basic');
@@ -401,6 +421,7 @@ describe('Siluman Akuntan — Mode Dasar (Default) vs Mode Pro', () => {
         { id: 'peer-1', name: 'Darwin' },
         { id: 'peer-2', name: 'Budi' },
       ],
+      bots: makeBots(8),
       localPeerId: 'peer-1',
       ruleMode: 'pro',
     });
@@ -441,6 +462,7 @@ describe('Wolvesville UX — Siap Vote (>50% Majority) & Concise 1-Line Reports'
         { id: 'p3', name: 'C' },
         { id: 'p4', name: 'D' },
       ],
+      bots: makeBots(6),
       localPeerId: 'p1',
       rng: () => 0.4,
     });
@@ -484,16 +506,14 @@ describe('Wolvesville UX — Siap Vote (>50% Majority) & Concise 1-Line Reports'
 });
 
 describe('Orang Dalam, roster, strict checks, mentions', () => {
-  it('rosters at 7-10 players always have exactly 2 koruptor and include karyawan in 9-10p', () => {
-    for (const count of [7, 8, 9, 10]) {
-      const ids = getActiveRoleIds(count > 7, count);
-      expect(ids).toHaveLength(count);
-      const koruptors = ids.filter((id) => ROLES[id].faction === 'HITAM');
-      expect(koruptors).toEqual(['dalang_fraud', 'orang_dalam']);
-    }
-    expect(getActiveRoleIds(true, 8)).toContain('konsultan_eksternal');
-    expect(getActiveRoleIds(true, 9)).toContain('karyawan');
-    expect(getActiveRoleIds(true, 10)).toContain('petugas_pajak_independen');
+  it('roster always has 10 roles with exactly 2 koruptor, 6 honest, 2 neutral', () => {
+    const ids = getActiveRoleIds();
+    expect(ids).toHaveLength(10);
+    const koruptors = ids.filter((id) => ROLES[id].faction === 'HITAM');
+    expect(koruptors).toEqual(['dalang_fraud', 'orang_dalam']);
+    expect(ids).toContain('konsultan_eksternal');
+    expect(ids).toContain('karyawan');
+    expect(ids).toContain('petugas_pajak_independen');
   });
 
   it('orang_dalam marks a target and drags them out when fired, without incrementing wrongFires', () => {

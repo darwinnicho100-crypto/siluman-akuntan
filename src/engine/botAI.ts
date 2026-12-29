@@ -1,5 +1,5 @@
 import { FRAUD_SCHEME_LIST } from '../data/fraudSchemes';
-import { ROLES } from '../data/roles';
+import { NON_BLACK_ROLE_IDS, ROLES } from '../data/roles';
 import {
   FraudSchemeId,
   GameState,
@@ -21,6 +21,29 @@ function roleOf(p: Player): RoleDefinition {
     throw new Error(`Cannot resolve hidden role for player ${p.id}`);
   }
   return ROLES[p.roleId];
+}
+
+/**
+ * Infers publicly claimed roles ONLY from public chat messages (never reads hidden roles).
+ */
+function inferClaimedRolesFromChat(state: GameState): Record<string, RoleId> {
+  const claimed: Record<string, RoleId> = {};
+  for (const item of state.stream) {
+    if (item.kind !== 'CHAT' || item.isPrivate || !item.senderId) continue;
+    const text = item.body.toLowerCase();
+    if (text.includes('audit transaksi')) {
+      claimed[item.senderId] = 'auditor_internal';
+    } else if (text.includes('cek faktur pajak')) {
+      claimed[item.senderId] = 'staff_pajak';
+    } else if (text.includes('kunci otorisasi') || text.includes('tahan pencairan')) {
+      claimed[item.senderId] = 'kasir_utama';
+    } else if (text.includes('bukti serah terima')) {
+      claimed[item.senderId] = 'kepala_gudang';
+    } else if (text.includes('karyawan biasa')) {
+      claimed[item.senderId] = 'karyawan';
+    }
+  }
+  return claimed;
 }
 
 export function generateBotNightAction(
@@ -46,15 +69,76 @@ export function generateBotNightAction(
   }
 
   if (botRoleId === 'orang_dalam') {
+    // Koruptor only knows own teammates (faction === 'HITAM'), never reads other players' roles
     const nonBlackOthers = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
+    if (nonBlackOthers.length === 0) {
+      return { actorId: bot.id, roleId: botRoleId };
+    }
+
+    // Consider Surat Mutasi Palsu from Night 2 onward using public chat claims only
+    if (state.day >= 2 && !state.orangDalamMutationUsed) {
+      const deadRoles = new Set<RoleId>(
+        state.players
+          .filter((p) => !p.isAlive && p.roleId !== 'hidden')
+          .map((p) => p.roleId as RoleId)
+      );
+      const possibleRoles = NON_BLACK_ROLE_IDS.filter((r) => !deadRoles.has(r));
+      const claimed = inferClaimedRolesFromChat(state);
+      const priorityRoles: RoleId[] = ['auditor_internal', 'staff_pajak', 'kasir_utama', 'kepala_gudang'];
+
+      const claimedCandidates = nonBlackOthers.filter(
+        (p) => claimed[p.id] && possibleRoles.includes(claimed[p.id])
+      );
+      const highValueClaimed = claimedCandidates.filter((p) => priorityRoles.includes(claimed[p.id]));
+
+      if (highValueClaimed.length > 0 && rng() < 0.75) {
+        const chosenTarget = pickRandom(highValueClaimed, rng);
+        return {
+          actorId: bot.id,
+          roleId: botRoleId,
+          targetId: chosenTarget.id,
+          mutationGuessRole: claimed[chosenTarget.id],
+        };
+      }
+
+      if (state.day >= 3 && possibleRoles.length > 0 && rng() < 0.5) {
+        const chosenTarget = pickRandom(nonBlackOthers, rng);
+        const guess = claimed[chosenTarget.id] && possibleRoles.includes(claimed[chosenTarget.id])
+          ? claimed[chosenTarget.id]
+          : pickRandom(possibleRoles, rng);
+        return {
+          actorId: bot.id,
+          roleId: botRoleId,
+          targetId: chosenTarget.id,
+          mutationGuessRole: guess,
+        };
+      }
+    }
+
     const prev = nonBlackOthers.find((p) => p.id === state.orangDalamTargetId);
     if (prev) {
       return { actorId: bot.id, roleId: botRoleId, targetId: prev.id };
     }
-    const whiteTargets = nonBlackOthers.filter((p) => roleOf(p).faction === 'PUTIH');
-    const pool = whiteTargets.length > 0 ? whiteTargets : nonBlackOthers;
-    const target = pool.length > 0 ? pickRandom(pool, rng) : undefined;
-    return { actorId: bot.id, roleId: botRoleId, targetId: target?.id };
+    const target = pickRandom(nonBlackOthers, rng);
+    return { actorId: bot.id, roleId: botRoleId, targetId: target.id };
+  }
+
+  if (botRoleId === 'kepala_gudang') {
+    if (aliveOthers.length === 0) return { actorId: bot.id, roleId: botRoleId };
+    // Protect someone who seems trustworthy (lowest suspicion or claimed checker)
+    const suspMap = state.botSuspicion[bot.id] ?? {};
+    const claimed = inferClaimedRolesFromChat(state);
+    const trustedClaimers = aliveOthers.filter(
+      (p) =>
+        (claimed[p.id] === 'auditor_internal' || claimed[p.id] === 'staff_pajak') &&
+        (suspMap[p.id] ?? 0) <= 0.5
+    );
+    if (trustedClaimers.length > 0 && rng() < 0.7) {
+      return { actorId: bot.id, roleId: botRoleId, targetId: pickRandom(trustedClaimers, rng).id };
+    }
+    const sortedCleanest = [...aliveOthers].sort((a, b) => (suspMap[a.id] ?? 0) - (suspMap[b.id] ?? 0));
+    const topPool = sortedCleanest.slice(0, Math.min(3, sortedCleanest.length));
+    return { actorId: bot.id, roleId: botRoleId, targetId: pickRandom(topPool, rng).id };
   }
 
   if (botRoleId === 'kasir_utama') {
@@ -98,14 +182,13 @@ export function chooseSyndicateFallbackScheme(
 }
 
 /**
- * Automatically chooses a target for HRD Bot's 1x Cek Absen during Day 2 or Day 3.
+ * Automatically chooses a target for HRD Bot's 1x Skorsing during Day.
  */
-export function chooseBotHrdSidakTarget(
+export function chooseBotHrdSkorsingTarget(
   state: GameState,
   rng: RngFn = Math.random
 ): { actorId: string; targetId: string } | null {
-  if (state.hrdSidakUsed || state.phase !== 'DAY') return null;
-  if (state.day < 2) return null;
+  if (state.hrdSkorsingUsed || state.phase !== 'DAY') return null;
 
   const hrdBot = state.players.find(
     (p) => p.isAlive && !p.isHuman && p.roleId === 'hrd_kepatuhan'
@@ -115,10 +198,13 @@ export function chooseBotHrdSidakTarget(
   const aliveOthers = state.players.filter((p) => p.isAlive && p.id !== hrdBot.id);
   if (aliveOthers.length === 0) return null;
 
-  if (state.day === 2 && rng() > 0.75) return null;
-
   const suspMap = state.botSuspicion[hrdBot.id] ?? {};
   const sorted = [...aliveOthers].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
+  const topSusp = suspMap[sorted[0].id] ?? 0;
+
+  if (state.day === 1 && topSusp < 2.0) return null;
+  if (state.day === 2 && topSusp < 1.5 && rng() > 0.65) return null;
+
   return { actorId: hrdBot.id, targetId: sorted[0].id };
 }
 
@@ -150,8 +236,8 @@ export function generateBotDayMessages(
     let body = '';
 
     if (role.faction === 'HITAM') {
-      const whiteOthers = aliveOthers.filter((p) => roleOf(p).faction === 'PUTIH');
-      const scapegoat = whiteOthers.length > 0 ? pickRandom(whiteOthers, rng) : topSuspect;
+      const nonBlackOthers = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
+      const scapegoat = nonBlackOthers.length > 0 ? pickRandom(nonBlackOthers, rng) : topSuspect;
       const targetName = scapegoat?.name.replace(' (Bot)', '') ?? 'seseorang';
       const lines = [
         `Aku aman kok, justru ${targetName} mencurigakan.`,
@@ -176,17 +262,22 @@ export function generateBotDayMessages(
           ? 'Semalam aku kunci otorisasi transaksiku sendiri, aman.'
           : `Semalam aku kunci otorisasi transaksi ${lockedName}, aman.`;
       }
+    } else if (bot.roleId === 'kepala_gudang') {
+      body = 'Aku fokus jaga arsip dulu, jangan sampai asal buka jabatan biar tidak kena Surat Mutasi.';
+    } else if (bot.roleId === 'hrd_kepatuhan') {
+      body = 'Perhatikan dulu siapa yang paling mencurigakan sebelum voting dibuka.';
     } else if (bot.roleId === 'karyawan') {
       const lines = [
         'Aku karyawan biasa, kasih info hasil cek semalam dong biar nggak salah pecat.',
-        'Jangan buru-buru voting sebelum pengecek buka suara.',
+        'Jangan buru-buru voting sebelum ada bukti yang jelas.',
       ];
       body = pickRandom(lines, rng);
     } else {
+      // Auditor & Staff Pajak (checkers)
       if (report && report.isSuspiciousResult && report.targetName) {
         const tName = report.targetName.replace(' (Bot)', '');
         body = `Hasil ${role.abilityName} semalam: ${tName} KORUPTOR! Coba jelasin ${tName}.`;
-      } else if (report && report.targetName) {
+      } else if (report && report.targetName && rng() < 0.6) {
         const tName = report.targetName.replace(' (Bot)', '');
         body = `Hasil ${role.abilityName} semalam: ${tName} bersih.`;
       } else {
@@ -218,6 +309,7 @@ export function chooseBotVote(
   humanTargetHint?: string | null,
   rng: RngFn = Math.random
 ): string | 'ABSTAIN' {
+  if (state.suspendedPlayerId === bot.id) return 'ABSTAIN';
   const aliveOthers = state.players.filter((p) => p.isAlive && p.id !== bot.id);
   if (aliveOthers.length === 0) return 'ABSTAIN';
 
@@ -225,9 +317,9 @@ export function chooseBotVote(
   const suspMap = state.botSuspicion[bot.id] ?? {};
 
   if (role.faction === 'HITAM') {
-    const whiteTargets = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
-    if (whiteTargets.length === 0) return 'ABSTAIN';
-    const sorted = [...whiteTargets].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
+    const nonBlackTargets = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
+    if (nonBlackTargets.length === 0) return 'ABSTAIN';
+    const sorted = [...nonBlackTargets].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
     return sorted[0].id;
   }
 

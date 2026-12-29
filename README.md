@@ -1,20 +1,28 @@
-# SILUMAN AKUNTAN
+# Siluman Akuntan
 
-Game *social deduction* bertema audit forensik dan investigasi kejahatan korporasi untuk 6–10 pemain (standar 7 pemain), dibangun dengan **React + TypeScript + Vite + Tailwind CSS + Vitest**.
+Game web *social deduction* bertema audit & investigasi korporasi untuk **10 pemain** (10 peran unik).
 
-## Konsep Inti
-- **Bebas Kalkulator**: Tidak ada hitung jurnal manual; investigasi berjalan lewat kontradiksi bukti dokumen, mutasi kas, absensi, dan alibi divisi.
-- **Jabatan Kantor adalah Identitas Rahasia**: Baik **Tim Putih** (Divisi Integritas) maupun **Sindikat Gelap** (Tim Hitam) sama-sama menjaga kerahasiaan jabatan demi menghindari jebakan *Stempel Palsu*.
-- **Mekanik Rantai 3 Divisi (Anti-Auto-Vote)**: Setiap Memo Audit Pagi mengikat 3 divisi sekaligus sehingga pengakuan 1 jabatan tidak langsung membuktikan seseorang bersih atau bersalah.
+## Daftar Peran (10 Pemain)
 
-## Fitur Utama
-1. **2 Mode Bermain**:
-   - **Mode Solo Playtest (vs Smart Bot AI)**: Langsung dapat dimainkan tanpa setup database eksternal.
-   - **Mode Multiplayer Online (Kode Room 6–10 Pemain)**: Arsitektur *room* berbasis Supabase Realtime (`VITE_SUPABASE_URL` & `VITE_SUPABASE_ANON_KEY`). Jika belum dikonfigurasi, aplikasi tetap berjalan mulus di Mode Solo tanpa error.
-2. **Roda Pemutar Peran (1x-Locked Roulette Spinner)** berbasis `<canvas>` dengan animasi mulus, kunci 1x per pertandingan, dan lipatan *Mode Dev: Pilih Peran Manual*.
-3. **7 Peran Inti + 3 Peran Ekspansi (8–10 Pemain)** serta **5 Skema Fraud Dinamis** (*Karyawan Hantu*, *Vendor Fiktif*, *Gali Lubang Tutup Lubang*, *Penghapusan Aset Palsu*, *Bon Perjalanan & Jamuan Bodong*).
-4. **Tata Letak 100dvh Bebas Scroll Halaman** (Role Codex Sidebar, Top HUD Bar, Grid Avatar 4+3, Stream Memo & Chat, Bottom Action Dock).
-5. **Index & Glosarium Interaktif** (*live search* + 3 tab), **Efek Suara Prosedural (Web Audio API)**, dan **Ekspor Log Sidang** ke clipboard.
+### Pihak Jujur (6)
+1. **Auditor — Audit Transaksi**: tiap malam cek 1 orang, hasilnya bersih atau mencurigakan.
+2. **Staff Pajak — Cek Faktur Pajak**: tiap malam cek 1 orang lewat faktur pajaknya, hasilnya bersih atau mencurigakan.
+3. **Kasir — Tahan Pencairan**: tiap malam kunci 1 orang. Kalau dia Bos Koruptor, uang yang hilang cuma setengah dan Kasir tahu dialah Bos.
+4. **Kepala Gudang — Bukti Serah Terima**: tiap malam lindungi 1 orang supaya tidak ikut terseret kalau Orang Dalam dipecat besoknya.
+5. **HRD — Skorsing**: sekali per game di siang hari, buat 1 orang tidak bisa vote hari itu. Target diumumkan, identitas HRD tetap rahasia.
+6. **Karyawan**: tidak punya skill, ikut diskusi dan vote. Tidak bisa didapat dua game berturut-turut.
+
+### Koruptor (2)
+7. **Bos Koruptor — Bobol Kas**: mencuri Rp 250 Jt tiap malam. Kalau sudah dipecat, sisa koruptor cuma bisa mencuri Rp 100 Jt.
+8. **Orang Dalam — Tandai Target & Surat Mutasi Palsu**: tiap malam tandai 1 orang yang ikut terseret kalau dia dipecat. Mulai malam ke-2, sekali per game boleh tebak jabatan target: benar langsung keluar, salah surat hangus.
+
+### Main Sendiri (2)
+9. **Konsultan Licik — Pancing Pecat**: menang sendirian kalau dipecat lewat voting. Terseret Orang Dalam atau Surat Mutasi tidak dihitung.
+10. **Pemeriksa Pajak — Tunjuk Bos**: tiap malam tebak siapa Bos. Menang kalau tebakan terakhirnya benar dan dia masih bertahan saat game selesai.
+
+## Mode Bermain
+- **Main Bareng (Multiplayer Room 10 Kursi)**: Host dapat menambah atau menghapus bot satu per satu, atau mengisi semua kursi kosong dengan bot. Game dimulai saat tepat 10 kursi terisi. Teman yang bergabung saat kursi penuh oleh bot akan otomatis menggantikan bot.
+- **Coba Sendiri (Solo)**: langsung bermain 1 pemain + 9 bot dengan 1 klik, atau acak lewat Roulette / Dev role picker.
 
 ## Menjalankan Secara Lokal
 ```bash
@@ -26,11 +34,4 @@ npm run dev
 ```bash
 npm test
 npm run build
-```
-
-## Konfigurasi Opsional Multiplayer (Supabase Realtime)
-Salin `.env.example` menjadi `.env.local` lalu isi:
-```env
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
 ```

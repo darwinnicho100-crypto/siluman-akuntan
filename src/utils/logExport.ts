@@ -7,9 +7,7 @@ export function buildMatchLogText(state: GameState): string {
   lines.push('CATATAN PERTANDINGAN — SILUMAN AKUNTAN');
   lines.push('=================================================');
   lines.push(
-    `Aturan: ${state.ruleMode === 'pro' ? 'Mode Pro' : 'Mode Dasar'} | ${
-      state.expansionEnabled ? `Ekspansi (${state.playerCount} Pemain)` : 'Standar (7 Pemain)'
-    }`
+    `Aturan: ${state.ruleMode === 'pro' ? 'Mode Pro' : 'Mode Dasar'} | 10 Pemain`
   );
   lines.push(`Hasil Akhir: ${state.winner?.title ?? 'Belum Selesai'}`);
   if (state.winner?.reason) {

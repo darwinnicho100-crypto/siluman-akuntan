@@ -5,8 +5,6 @@ import { RoleId } from '../types/game';
 import { FactionEmblem, RoleEmblem, SilumanLogo } from './BrandIcons';
 
 interface RoleCodexSidebarProps {
-  expansionEnabled: boolean;
-  playerCount: number;
   humanRoleId: RoleId | null;
   deadRoleIds?: RoleId[];
   isLight?: boolean;
@@ -15,15 +13,13 @@ interface RoleCodexSidebarProps {
 }
 
 export const RoleCodexSidebar: React.FC<RoleCodexSidebarProps> = ({
-  expansionEnabled,
-  playerCount,
   humanRoleId,
   deadRoleIds = [],
   isLight = false,
   mobileOpen,
   onCloseMobile,
 }) => {
-  const activeRoleIds = getActiveRoleIds(expansionEnabled, playerCount);
+  const activeRoleIds = getActiveRoleIds();
 
   const content = (
     <div

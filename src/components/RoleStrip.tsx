@@ -4,22 +4,18 @@ import { RoleId } from '../types/game';
 import { RoleEmblem } from './BrandIcons';
 
 interface RoleStripProps {
-  expansionEnabled: boolean;
-  playerCount: number;
   humanRoleId: RoleId;
   deadRoleIds: RoleId[];
   isLight: boolean;
 }
 
 export const RoleStrip: React.FC<RoleStripProps> = ({
-  expansionEnabled,
-  playerCount,
   humanRoleId,
   deadRoleIds,
   isLight,
 }) => {
   const [inspectedRoleId, setInspectedRoleId] = useState<RoleId | null>(null);
-  const activeRoleIds = getActiveRoleIds(expansionEnabled, playerCount);
+  const activeRoleIds = getActiveRoleIds();
   const inspected = inspectedRoleId ? ROLES[inspectedRoleId] : null;
 
   return (

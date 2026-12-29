@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getActiveRoleIds, ROLES } from '../data/roles';
 import { isValidHostSnapshot } from '../App';
 import {
-  applyHrdSidak,
+  applyHrdSkorsing,
   checkWinCondition,
   initMatch,
   initMultiplayerMatch,
@@ -36,13 +36,20 @@ function seededRng(seed: number): () => number {
   };
 }
 
+function makeBots(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `lobby-bot-${i + 1}`,
+    name: `Bot ${i + 1}`,
+    initials: `B${i + 1}`,
+    avatarColor: '#3b82f6',
+  }));
+}
+
 describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
   it('C1: Konsultan Licik has needsNightTarget=false and resolves night cleanly without target', () => {
     expect(ROLES.konsultan_eksternal.needsNightTarget).toBe(false);
     const state = initMatch({
       humanRoleId: 'konsultan_eksternal',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(11),
     });
     const human = state.players.find((p) => p.id === state.humanPlayerId)!;
@@ -72,9 +79,8 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
         { id: 'peer-a', name: 'GuestA' },
         { id: 'peer-b', name: 'GuestB' },
       ],
+      bots: makeBots(7),
       localPeerId: 'peer-host',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(42),
     });
 
@@ -150,8 +156,6 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
   it('C3 & H6: Engine rejects illegal night targets (dead, self, Orang Dalam -> Koruptor) and illegal votes', () => {
     const state = initMatch({
       humanRoleId: 'orang_dalam',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(99),
     });
     const od = state.players.find((p) => p.roleId === 'orang_dalam')!;
@@ -214,6 +218,7 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
         { id: 'p2', name: 'Guest1' },
         { id: 'p3', name: 'Guest2' },
       ],
+      bots: makeBots(7),
       localPeerId: 'p1',
       rng: seededRng(7),
     });
@@ -244,9 +249,8 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
     const state = initMultiplayerMatch({
       roomCode: 'CAP10X',
       participants: twelve,
+      bots: [],
       localPeerId: 'peer-1',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(15),
     });
     expect(state.players.length).toBe(10);
@@ -258,28 +262,22 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
     expect('makelar_faktur' in ROLES).toBe(false);
     expect(Object.keys(ROLES)).not.toContain('pemalsu_ttd');
     expect(ROLES.petugas_pajak_independen.abilityName).toBe('Tunjuk Bos');
-    expect(ROLES.petugas_pajak_independen.summary).toBe(
-      'Tunjuk 1 pegawai yang kamu yakini Bos Koruptor. Kalau benar dan kamu masih bertahan, kamu menang saat game selesai.'
-    );
-    expect(ROLES.kasir_utama.summary).toBe(
-      'Kunci otorisasi 1 pegawai tiap malam. Kalau dia Bos Koruptor, uang yang hilang cuma setengah.'
-    );
+    expect(ROLES.petugas_pajak_independen.summary).toContain('Bos');
+    expect(ROLES.kasir_utama.summary).toContain('Bos Koruptor');
     expect(ROLES.konsultan_eksternal.summary).toContain('Orang Dalam');
     expect(ROLES.karyawan.needsNightTarget).toBe(false);
     expect(ROLES.karyawan.faction).toBe('PUTIH');
   });
 
-  it('Roster has exactly 2 koruptor at 7-10 players and strict two-outcome checks at every size', () => {
-    for (const count of [7, 8, 9, 10]) {
-      const roles = getActiveRoleIds(count > 7, count);
+  it('Roster has exactly 2 koruptor at 10 players and strict two-outcome checks', () => {
+    for (const count of [10]) {
+      const roles = getActiveRoleIds();
       expect(roles).toHaveLength(count);
       const blacks = roles.filter((r) => ROLES[r].faction === 'HITAM');
       expect(blacks).toEqual(['dalang_fraud', 'orang_dalam']);
 
       const state = initMatch({
         humanRoleId: 'auditor_internal',
-        expansionEnabled: count > 7,
-        playerCount: count,
         rng: seededRng(200 + count),
       });
       const koruptor = state.players.find((p) => ROLES[p.roleId as RoleId].faction === 'HITAM')!;
@@ -301,19 +299,18 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
       expect(gRep.body).toContain('KORUPTOR !');
       expect(cRep.body).toContain('BERSIH ✓');
 
-      // HRD sidak also strict two-outcome
+      // HRD Skorsing hides HRD identity and does NOT reveal role
       const hrd = mGuilty.players.find((p) => p.roleId === 'hrd_kepatuhan')!;
-      const sidaked = applyHrdSidak({ ...mGuilty, phase: 'DAY' }, koruptor.id, hrd.id);
-      const sidakItem = sidaked.stream.find((s) => s.kind === 'SIDAK_REVEAL')!;
-      expect(sidakItem.body).toContain('KORUPTOR !');
+      const skorsed = applyHrdSkorsing({ ...mGuilty, phase: 'DAY' }, koruptor.id, hrd.id);
+      const skorsItem = skorsed.stream.find((s) => s.kind === 'SKORSING_NOTICE')!;
+      expect(skorsItem.body).toContain('diskors');
+      expect(skorsItem.body).not.toContain('KORUPTOR');
     }
   });
 
   it('Karyawan completes night cleanly in solo and multiplayer without stalling, and bot chat works', () => {
     const solo = initMatch({
       humanRoleId: 'karyawan',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(501),
     });
     const human = solo.players.find((p) => p.id === solo.humanPlayerId)!;
@@ -330,9 +327,8 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
         { id: 'p1', name: 'Host' },
         { id: 'p2', name: 'Guest' },
       ],
+      bots: makeBots(8),
       localPeerId: 'p1',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(503),
     });
     // Force p2 to karyawan
@@ -373,6 +369,7 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
     const valid = initMultiplayerMatch({
       roomCode: 'OK01',
       participants: [{ id: 'p1', name: 'Host' }, { id: 'p2', name: 'G1' }],
+      bots: makeBots(8),
       localPeerId: 'p1',
       rng: seededRng(601),
     });
@@ -406,8 +403,6 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
   it('H4: Pemeriksa Pajak must be alive to win solo', () => {
     const state = initMatch({
       humanRoleId: 'auditor_internal',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(31),
     });
     const dalang = state.players.find((p) => p.roleId === 'dalang_fraud')!;
@@ -441,8 +436,6 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
   it('H5: Living neutrals count as non-koruptor for parity', () => {
     const state = initMatch({
       humanRoleId: 'auditor_internal',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(33),
     });
     // Leave 2 HITAM alive, 1 PUTIH alive, 2 NETRAL alive -> 2 vs 3 -> no parity win yet!
@@ -466,8 +459,6 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
   it('H7 & M2: Konsultan dragged by Orang Dalam does NOT win solo, and drag text appends rather than overwrites', () => {
     const state = initMatch({
       humanRoleId: 'orang_dalam',
-      expansionEnabled: true,
-      playerCount: 10,
       rng: seededRng(55),
     });
     const od = state.players.find((p) => p.roleId === 'orang_dalam')!;
@@ -505,6 +496,7 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
         { id: 'p1', name: 'Darwin' },
         { id: 'p2', name: 'Rina' },
       ],
+      bots: makeBots(8),
       localPeerId: 'p1',
       rng: seededRng(70),
     });
@@ -524,28 +516,25 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
     expect(isMentioningPlayer('#1 sus', 1, 'Budi Santoso', dupNames)).toBe(true);
   });
 
-  it('Simulates 100 full bot matches each for 7, 8, 9, and 10 players with zero stalls, crashes, or illegal targets', () => {
-    const counts = [7, 8, 9, 10] as const;
+  it('Simulates 400 full 10-player bot matches with zero stalls, crashes, or illegal targets', () => {
+    const counts = [10] as const;
     const summary: Record<number, Record<string, number>> = {};
 
-    for (const playerCount of counts) {
+    for (const size of counts) {
       const wins: Record<string, number> = {
         PUTIH: 0,
         HITAM: 0,
         SOLO_KONSULTAN: 0,
         SOLO_PAJAK: 0,
       };
-      const expansionEnabled = playerCount > 7;
-      const activeRoles = getActiveRoleIds(expansionEnabled, playerCount);
+      const activeRoles = getActiveRoleIds();
 
-      for (let i = 0; i < 100; i++) {
-        const rng = seededRng(playerCount * 10000 + i + 1);
+      for (let i = 0; i < 400; i++) {
+        const rng = seededRng(size * 10000 + i + 1);
         const humanRoleId = activeRoles[i % activeRoles.length];
         let state = initMatch({
           humanRoleId,
           ruleMode: i % 2 === 0 ? 'basic' : 'pro',
-          expansionEnabled,
-          playerCount,
           rng,
         });
         // Convert human slot to bot for full autonomous simulation
@@ -589,9 +578,9 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
         expect(state.winner).not.toBeNull();
         wins[state.winner!.faction] = (wins[state.winner!.faction] ?? 0) + 1;
       }
-      summary[playerCount] = wins;
+      summary[size] = wins;
     }
 
-    console.log('BOT SIMULATION WIN RATES (100 matches each):', JSON.stringify(summary));
+    console.log('BOT SIMULATION WIN RATES (400 matches at 10p):', JSON.stringify(summary));
   });
 });

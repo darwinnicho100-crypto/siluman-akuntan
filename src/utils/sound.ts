@@ -120,7 +120,7 @@ class SoundEngine {
     });
   }
 
-  public playSidak() {
+  public playSkorsing() {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;

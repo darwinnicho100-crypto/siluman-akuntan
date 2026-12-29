@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient, RealtimeChannel } from '@supabase/supabase-js';
-import { ROLES } from '../data/roles';
-import { GameState, NightActionSubmission, StreamItem } from '../types/game';
+import { BOT_PROFILES } from '../data/botNames';
+import { PLAYER_COUNT, ROLES } from '../data/roles';
+import { GameState, LobbyBot, NightActionSubmission, StreamItem } from '../types/game';
 import {
   decryptJson,
   deriveSharedAesKey,
@@ -9,7 +10,7 @@ import {
   generateEcdhKeyPair,
 } from './crypto';
 
-export const MAX_ROOM_PLAYERS = 10;
+export const MAX_ROOM_PLAYERS = PLAYER_COUNT;
 
 export interface RoomParticipant {
   id: string;
@@ -19,12 +20,55 @@ export interface RoomParticipant {
   pubKeyJwk?: JsonWebKey;
 }
 
+/** Pure helpers for host-managed Lobby Bot roster (10 fixed seats) */
+export function addLobbyBot(currentBots: LobbyBot[], humanCount: number): LobbyBot[] {
+  if (humanCount + currentBots.length >= MAX_ROOM_PLAYERS) return currentBots;
+  const usedNames = new Set(currentBots.map((b) => b.name.replace(' (Bot)', '')));
+  const nextProfile =
+    BOT_PROFILES.find((p) => !usedNames.has(p.name)) ??
+    BOT_PROFILES[currentBots.length % BOT_PROFILES.length];
+  const nextId = `lobby-bot-${Date.now()}-${currentBots.length + 1}-${Math.floor(Math.random() * 1000)}`;
+  return [
+    ...currentBots,
+    {
+      id: nextId,
+      name: nextProfile.name,
+      initials: nextProfile.initials,
+      avatarColor: nextProfile.avatarColor,
+    },
+  ];
+}
+
+export function removeLobbyBot(currentBots: LobbyBot[], botId: string): LobbyBot[] {
+  return currentBots.filter((b) => b.id !== botId);
+}
+
+export function fillLobbyBots(currentBots: LobbyBot[], humanCount: number): LobbyBot[] {
+  let result = [...currentBots];
+  while (humanCount + result.length < MAX_ROOM_PLAYERS) {
+    const next = addLobbyBot(result, humanCount);
+    if (next.length === result.length) break;
+    result = next;
+  }
+  return result;
+}
+
+/** When a real human joins a room filled with bots, trim bots so total stays <= 10 */
+export function reconcileLobbyBotsForHumans(
+  currentBots: LobbyBot[],
+  humanCount: number
+): LobbyBot[] {
+  const maxBots = Math.max(0, MAX_ROOM_PLAYERS - humanCount);
+  if (currentBots.length <= maxBots) return currentBots;
+  return currentBots.slice(0, maxBots);
+}
+
 /** Private events sent inside per-recipient AES-GCM encrypted envelopes */
 export type PrivateMultiplayerEvent =
   | { type: 'MATCH_START'; state: GameState }
   | { type: 'STATE_SYNC'; state: GameState }
   | { type: 'NIGHT_ACTION_SUBMIT'; submission: NightActionSubmission }
-  | { type: 'HRD_SIDAK'; targetId: string }
+  | { type: 'HRD_SKORSING'; targetId: string }
   | { type: 'READY_VOTE' }
   | { type: 'VOTE_SUBMIT'; vote: string | 'ABSTAIN' }
   | { type: 'CHAT_SUBMIT'; text: string };
@@ -36,6 +80,7 @@ export type AuthenticatedPrivateEvent = PrivateMultiplayerEvent & {
 
 /** Non-secret public room coordination events */
 export type PublicMultiplayerEvent =
+  | { type: 'LOBBY_BOTS_SYNC'; bots: LobbyBot[]; hostPeerId: string }
   | { type: 'NIGHT_PROGRESS'; submittedCount: number; totalRequired: number }
   | { type: 'VOTE_PROGRESS'; submittedCount: number; totalRequired: number }
   | { type: 'CHAT_MSG'; item: StreamItem }
@@ -99,13 +144,9 @@ export function getOrCreatePeerId(): string {
 }
 
 /**
- * C2 & C5: Produce a recipient-specific sanitized GameState.
- * - Returns null if recipientPeerId is not a participant in the match (never leaks host state).
- * - During active phases, hides roles of other alive non-teammate players ('hidden'),
- *   strips private reports, private stream items, matchLog, nightActionsHistory, botSuspicion,
- *   internal player flags, Orang Dalam's target (except to Orang Dalam), and Pemeriksa's guess
- *   (except to Pemeriksa).
- * - At GAME_OVER, reveals all roles & matchLog for the post-game summary.
+ * Produce a recipient-specific sanitized GameState.
+ * Never leaks hidden roles, private reports, Gudang protection, failed Surat Mutasi Palsu,
+ * Orang Dalam mark, or Pemeriksa Pajak guess.
  */
 export function sanitizeStateForRecipient(
   canonical: GameState,
@@ -164,15 +205,15 @@ export function sanitizeStateForRecipient(
     matchLog: [],
     nightActionsHistory: {},
     botSuspicion: {},
+    gudangProtectedId: me.roleId === 'kepala_gudang' ? canonical.gudangProtectedId : null,
     orangDalamTargetId: me.roleId === 'orang_dalam' ? canonical.orangDalamTargetId : null,
+    orangDalamMutationUsed:
+      me.roleId === 'orang_dalam' ? canonical.orangDalamMutationUsed : false,
     independentTaxGuessId:
       me.roleId === 'petugas_pajak_independen' ? canonical.independentTaxGuessId : null,
   };
 }
 
-/**
- * Safe personalization helper: never falls back to host's humanPlayerId if peerId is absent.
- */
 export function personalizeGameState(
   state: GameState,
   localPeerId: string
@@ -267,13 +308,11 @@ export class MultiplayerService {
         for (const entries of Object.values(state)) {
           if (entries[0]) list.push(entries[0]);
         }
-        // Sort deterministically: host first, then joinedAt
         list.sort((a, b) => {
           if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
           return a.joinedAt.localeCompare(b.joinedAt);
         });
 
-        // C5: Enforce 10-player cap on join
         const myIdx = list.findIndex((p) => p.id === player.id);
         if (!player.isHost && myIdx >= MAX_ROOM_PLAYERS) {
           this.leaveRoom();
@@ -281,7 +320,6 @@ export class MultiplayerService {
           return;
         }
 
-        // Update peer public keys from presence
         for (const p of list) {
           if (p.pubKeyJwk) {
             this.peerPubKeys.set(p.id, p.pubKeyJwk);

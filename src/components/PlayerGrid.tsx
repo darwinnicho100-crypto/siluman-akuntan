@@ -20,6 +20,8 @@ interface PlayerGridProps {
   selectedTargetId: string | null;
   orangDalamTargetId?: string | null;
   independentTaxGuessId?: string | null;
+  gudangProtectedId?: string | null;
+  suspendedPlayerId?: string | null;
   lockedAction?: boolean;
   activeBubbles: Record<string, SpeechBubbleData>;
   suspectTags: Record<string, SuspectTag>;
@@ -73,6 +75,8 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
   selectedTargetId,
   orangDalamTargetId = null,
   independentTaxGuessId = null,
+  gudangProtectedId = null,
+  suspendedPlayerId = null,
   lockedAction = false,
   activeBubbles,
   suspectTags,
@@ -134,6 +138,9 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
       humanRoleId === 'orang_dalam' && orangDalamTargetId === p.id && p.isAlive;
     const isMyTaxGuess =
       humanRoleId === 'petugas_pajak_independen' && independentTaxGuessId === p.id && p.isAlive;
+    const isMyProtected =
+      humanRoleId === 'kepala_gudang' && gudangProtectedId === p.id && p.isAlive;
+    const isSuspended = suspendedPlayerId === p.id && p.isAlive;
 
     const bubble = activeBubbles[p.id];
     const tag = suspectTags[p.id] ?? 'none';
@@ -292,6 +299,16 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
         </div>
 
         {/* M1: Marked Tumbal / Tax Guess indicator */}
+        {isSuspended && (
+          <span className="mt-0.5 px-1.5 py-0.2 rounded bg-amber-600 text-white font-mono-ledger text-[9px] font-bold tracking-wide">
+            SKORS
+          </span>
+        )}
+        {isMyProtected && (
+          <span className="mt-0.5 px-1.5 py-0.2 rounded bg-emerald-600 text-white font-mono-ledger text-[9px] font-bold tracking-wide">
+            LINDUNG
+          </span>
+        )}
         {isMyTumbal && (
           <span className="mt-0.5 px-1.5 py-0.2 rounded bg-red-600/90 text-white font-mono-ledger text-[9px] font-bold tracking-wide">
             TUMBAL

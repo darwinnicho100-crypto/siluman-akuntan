@@ -13,10 +13,10 @@ import { RoleCodexSidebar } from './components/RoleCodexSidebar';
 import { RouletteWheel } from './components/RouletteWheel';
 import { StreamPanel } from './components/StreamPanel';
 import { TopHudBar } from './components/TopHudBar';
-import { getActiveRoleIds, ROLES } from './data/roles';
-import { chooseBotHrdSidakTarget, generateBotDayMessages } from './engine/botAI';
+import { getActiveRoleIds, PLAYER_COUNT, ROLES } from './data/roles';
+import { chooseBotHrdSkorsingTarget, generateBotDayMessages } from './engine/botAI';
 import {
-  applyHrdSidak,
+  applyHrdSkorsing,
   initMatch,
   initMultiplayerMatch,
   isValidNightAction,
@@ -25,14 +25,19 @@ import {
   resolveNightMulti,
   resolveVote,
   resolveVoteMulti,
+  shouldAdvanceReadyToVote,
   toggleReadyToVote,
 } from './engine/gameEngine';
 import {
+  addLobbyBot,
+  fillLobbyBots,
   getOrCreatePeerId,
   IncomingMultiplayerEvent,
   MAX_ROOM_PLAYERS,
   multiplayerService,
   personalizeGameState,
+  reconcileLobbyBotsForHumans,
+  removeLobbyBot,
   RoomParticipant,
   sanitizeStateForRecipient,
 } from './services/multiplayer';
@@ -40,6 +45,7 @@ import {
   FraudSchemeId,
   GamePhase,
   GameState,
+  LobbyBot,
   NightActionSubmission,
   RoleId,
   RuleMode,
@@ -54,12 +60,16 @@ const MULTI_VOTE_SECONDS = 45;
 const GUEST_DISCONNECT_GRACE_MS = 30_000;
 const HOST_SNAPSHOT_KEY = 'siluman_akuntan_host_snapshot';
 
+const SOLO_LAST_KARYAWAN_KEY = 'siluman_akuntan_solo_last_karyawan';
+
 interface HostSnapshot {
   roomCode: string;
   hostName: string;
   canonical: GameState;
   pendingNight: Record<string, NightActionSubmission>;
   pendingVotes: Record<string, string | 'ABSTAIN'>;
+  lobbyBots?: LobbyBot[];
+  previousKaryawanPeerIds?: string[];
   savedAt: number;
 }
 
@@ -159,6 +169,11 @@ export function App() {
   const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
   const [isRoomHost, setIsRoomHost] = useState(false);
   const [participants, setParticipants] = useState<RoomParticipant[]>([]);
+  const [lobbyBots, setLobbyBots] = useState<LobbyBot[]>([]);
+  const [lastSoloWasKaryawan, setLastSoloWasKaryawan] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.sessionStorage.getItem(SOLO_LAST_KARYAWAN_KEY) === '1';
+  });
   const [roomStatus, setRoomStatus] = useState<string | null>(null);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [hostDisconnected, setHostDisconnected] = useState(false);
@@ -183,6 +198,10 @@ export function App() {
   const soloActionLockRef = useRef(false);
   const proceedDayLockRef = useRef(false);
   const botTimersRef = useRef<number[]>([]);
+  const scheduledDayBotDayRef = useRef<number | null>(null);
+  const lobbyBotsRef = useRef<LobbyBot[]>([]);
+  const participantsRef = useRef<RoomParticipant[]>([]);
+  const previousKaryawanPeerIdsRef = useRef<string[]>([]);
   const disconnectedAtRef = useRef<Record<string, number>>({});
   const syncedPeersRef = useRef<Set<string>>(new Set());
 
@@ -308,6 +327,8 @@ export function App() {
       },
       pendingNight: pendingNightRef.current,
       pendingVotes: pendingVotesRef.current,
+      lobbyBots: lobbyBotsRef.current,
+      previousKaryawanPeerIds: previousKaryawanPeerIdsRef.current,
       savedAt: Date.now(),
     });
   };
@@ -390,6 +411,20 @@ export function App() {
 
     if (curr.isMultiplayer) {
       broadcastStateSync(voteState);
+      // If all alive non-offline humans are suspended (0 eligible human voters), resolve vote after short pause so there is no soft lock
+      const excluded = getExcludedOfflinePlayerIds(voteState);
+      const eligibleHumans = voteState.players.filter(
+        (p) => p.isAlive && p.isHuman && p.id !== voteState.suspendedPlayerId && !excluded.has(p.id)
+      );
+      if (eligibleHumans.length === 0) {
+        const autoVoteTimer = window.setTimeout(() => {
+          const latest = canonicalStateRef.current;
+          if (latest && latest.phase === 'VOTE' && latest.day === voteState.day) {
+            hostCheckAndResolveVote(latest, true);
+          }
+        }, 1200);
+        botTimersRef.current.push(autoVoteTimer);
+      }
     } else {
       setGameState(voteState);
     }
@@ -431,7 +466,7 @@ export function App() {
 
     const excluded = getExcludedOfflinePlayerIds(state);
     const activeAliveHumans = state.players.filter(
-      (p) => p.isAlive && p.isHuman && !excluded.has(p.id)
+      (p) => p.isAlive && p.isHuman && p.id !== state.suspendedPlayerId && !excluded.has(p.id)
     );
     const submittedCount = activeAliveHumans.filter(
       (p) => pendingVotesRef.current[p.id] !== undefined
@@ -519,12 +554,7 @@ export function App() {
       } else if (canonical.phase === 'VOTE') {
         hostCheckAndResolveVote(canonical, false);
       } else if (canonical.phase === 'DAY' && canonical.readyToVoteIds.length > 0) {
-        const activeAliveHumans = canonical.players.filter(
-          (p) => p.isAlive && p.isHuman && !excluded.has(p.id)
-        );
-        const needed = Math.floor(Math.max(1, activeAliveHumans.length) / 2) + 1;
-        const activeReady = canonical.readyToVoteIds.filter((id) => !excluded.has(id)).length;
-        if (activeReady >= needed) {
+        if (shouldAdvanceReadyToVote(canonical, excluded)) {
           triggerVotePhase(canonical);
         }
       }
@@ -549,8 +579,84 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [participants, gameState?.isMultiplayer, gameState?.phase, isRoomHost]);
 
-  // Track presence updates: update hostPeerId, track guest disconnects/rejoins, re-sync keys
+  const scheduleDayBotActions = (dayState: GameState) => {
+    if (dayState.phase !== 'DAY') return;
+    if (dayState.isMultiplayer && !isRoomHostRef.current) return;
+    if (scheduledDayBotDayRef.current === dayState.day) return;
+    scheduledDayBotDayRef.current = dayState.day;
+
+    // Schedule automatic HRD Bot Skorsing if HRD is an alive bot
+    const botSkorsingPlan = chooseBotHrdSkorsingTarget(dayState);
+    if (botSkorsingPlan) {
+      const skorsTimer = window.setTimeout(() => {
+        const latest =
+          dayState.isMultiplayer && canonicalStateRef.current
+            ? canonicalStateRef.current
+            : gameStateRef.current;
+        if (
+          !latest ||
+          latest.phase !== 'DAY' ||
+          latest.day !== dayState.day ||
+          latest.hrdSkorsingUsed
+        ) {
+          return;
+        }
+        const updated = applyHrdSkorsing(latest, botSkorsingPlan.targetId, botSkorsingPlan.actorId);
+        soundEngine.playSkorsing();
+        if (latest.isMultiplayer) {
+          if (shouldAdvanceReadyToVote(updated, getExcludedOfflinePlayerIds(updated))) {
+            triggerVotePhase(updated);
+          } else {
+            broadcastStateSync(updated, { resetSubmissions: false });
+          }
+        } else {
+          setGameState(updated);
+        }
+      }, 6500);
+      botTimersRef.current.push(skorsTimer);
+    }
+
+    // Only schedule bot chat if bot chat for this day hasn't already been sent (prevents duplicates on host reload)
+    const alreadyHasBotChat = dayState.stream.some(
+      (s) => s.day === dayState.day && s.id.startsWith(`bot-chat-${dayState.day}-`)
+    );
+    if (alreadyHasBotChat) return;
+
+    const botMsgs = generateBotDayMessages(dayState);
+    botMsgs.forEach((msg, idx) => {
+      const delayMs = 1200 + idx * 3800;
+      const timerId = window.setTimeout(() => {
+        const latest =
+          dayState.isMultiplayer && canonicalStateRef.current
+            ? canonicalStateRef.current
+            : gameStateRef.current;
+        if (!latest || latest.phase !== 'DAY' || latest.day !== dayState.day) return;
+        showSpeechBubble(msg.senderId, msg.body, msg.id);
+        if (dayState.isMultiplayer && canonicalStateRef.current) {
+          if (!canonicalStateRef.current.stream.some((s) => s.id === msg.id)) {
+            canonicalStateRef.current = {
+              ...canonicalStateRef.current,
+              stream: [...canonicalStateRef.current.stream, msg],
+            };
+            persistHostState(canonicalStateRef.current);
+          }
+        }
+        setGameState((curr) => {
+          if (!curr || curr.phase !== 'DAY' || curr.day !== dayState.day) return curr;
+          if (curr.stream.some((s) => s.id === msg.id)) return curr;
+          return { ...curr, stream: [...curr.stream, msg] };
+        });
+        if (dayState.isMultiplayer) {
+          void multiplayerService.sendPublicEvent({ type: 'CHAT_MSG', item: msg });
+        }
+      }, delayMs);
+      botTimersRef.current.push(timerId);
+    });
+  };
+
+  // Track presence updates: update hostPeerId, reconcile lobby bots when humans join, track disconnects/rejoins
   const handleParticipantsUpdate = (list: RoomParticipant[]) => {
+    participantsRef.current = list;
     setParticipants(list);
     const hostP = list.find((p) => p.isHost);
     if (hostP) {
@@ -558,6 +664,20 @@ export function App() {
     }
 
     const canonical = canonicalStateRef.current;
+    if (isRoomHostRef.current && !canonical) {
+      const reconciled = reconcileLobbyBotsForHumans(lobbyBotsRef.current, list.length);
+      if (reconciled.length !== lobbyBotsRef.current.length) {
+        lobbyBotsRef.current = reconciled;
+        setLobbyBots(reconciled);
+      }
+      void multiplayerService.sendPublicEvent({
+        type: 'LOBBY_BOTS_SYNC',
+        bots: reconciled,
+        hostPeerId: localPeerId,
+      });
+      return;
+    }
+
     if (!isRoomHostRef.current || !canonical || canonical.phase === 'GAME_OVER') return;
 
     const presentIds = new Set(list.map((p) => p.id));
@@ -592,6 +712,8 @@ export function App() {
     canonicalStateRef.current = snap.canonical;
     pendingNightRef.current = snap.pendingNight ?? {};
     pendingVotesRef.current = snap.pendingVotes ?? {};
+    lobbyBotsRef.current = snap.lobbyBots ?? [];
+    previousKaryawanPeerIdsRef.current = snap.previousKaryawanPeerIds ?? [];
     hostNameRef.current = snap.hostName || 'Host';
     activeRoomCodeRef.current = snap.roomCode;
     isRoomHostRef.current = true;
@@ -603,10 +725,15 @@ export function App() {
       return;
     }
 
+    setLobbyBots(snap.lobbyBots ?? []);
     setActiveRoomCode(snap.roomCode);
     setIsRoomHost(true);
     setMpRouletteAccepted(true);
     setGameState(hostView);
+
+    if (snap.canonical.phase === 'DAY') {
+      scheduleDayBotActions(snap.canonical);
+    }
 
     multiplayerService.joinRoom(
       snap.roomCode,
@@ -671,6 +798,16 @@ export function App() {
         return;
       }
 
+      if (event.type === 'LOBBY_BOTS_SYNC') {
+        if (!isRoomHostRef.current) {
+          if (!hostPeerIdRef.current || event.hostPeerId === hostPeerIdRef.current) {
+            lobbyBotsRef.current = event.bots;
+            setLobbyBots(event.bots);
+          }
+        }
+        return;
+      }
+
       if (event.type === 'NIGHT_PROGRESS' || event.type === 'VOTE_PROGRESS') {
         setPhaseProgress({ submitted: event.submittedCount, total: event.totalRequired });
         return;
@@ -699,15 +836,25 @@ export function App() {
         return;
       }
 
-      // Host-only authenticated handlers below (C3)
-      if (!isRoomHostRef.current || !canonical) return;
+      // Host-only handlers below (C3)
+      if (!isRoomHostRef.current) return;
 
       if (event.type === 'SYNC_REQUEST') {
+        if (!canonical) {
+          void multiplayerService.sendPublicEvent({
+            type: 'LOBBY_BOTS_SYNC',
+            bots: lobbyBotsRef.current,
+            hostPeerId: localPeerId,
+          });
+          return;
+        }
         if (canonical.players.some((p) => p.peerId === event.fromPeerId)) {
           void sendEncryptedStateToPeer(canonical, event.fromPeerId, 'STATE_SYNC');
         }
         return;
       }
+
+      if (!canonical) return;
 
       if (!('authenticatedFromPeerId' in event)) return;
       const actor = canonical.players.find(
@@ -721,6 +868,7 @@ export function App() {
           roleId: actor.roleId,
           targetId: event.submission.targetId,
           fraudSchemeId: event.submission.fraudSchemeId,
+          mutationGuessRole: event.submission.mutationGuessRole,
         };
         if (!isValidNightAction(canonical, actor, normalized)) return;
         pendingNightRef.current[actor.id] = normalized;
@@ -728,15 +876,19 @@ export function App() {
         return;
       }
 
-      if (event.type === 'HRD_SIDAK' && canonical.phase === 'DAY') {
-        if (actor.roleId !== 'hrd_kepatuhan' || canonical.hrdSidakUsed) return;
+      if (event.type === 'HRD_SKORSING' && canonical.phase === 'DAY') {
+        if (actor.roleId !== 'hrd_kepatuhan' || canonical.hrdSkorsingUsed) return;
         const target = canonical.players.find(
           (p) => p.id === event.targetId && p.isAlive && p.id !== actor.id
         );
         if (!target) return;
-        const updated = applyHrdSidak(canonical, target.id, actor.id);
-        soundEngine.playSidak();
-        broadcastStateSync(updated, { resetSubmissions: false });
+        const updated = applyHrdSkorsing(canonical, target.id, actor.id);
+        soundEngine.playSkorsing();
+        if (shouldAdvanceReadyToVote(updated, getExcludedOfflinePlayerIds(updated))) {
+          triggerVotePhase(updated);
+        } else {
+          broadcastStateSync(updated, { resetSubmissions: false });
+        }
         return;
       }
 
@@ -852,6 +1004,11 @@ export function App() {
     disconnectedAtRef.current = {};
     syncedPeersRef.current.clear();
     multiplayerService.leaveRoom();
+    lobbyBotsRef.current = [];
+    participantsRef.current = [];
+    previousKaryawanPeerIdsRef.current = [];
+    scheduledDayBotDayRef.current = null;
+    setLobbyBots([]);
     setActiveRoomCode(null);
     setIsRoomHost(false);
     setParticipants([]);
@@ -860,14 +1017,50 @@ export function App() {
     setGameState(null);
   };
 
+  const handleAddLobbyBot = () => {
+    if (!isRoomHostRef.current || !activeRoomCodeRef.current || canonicalStateRef.current) return;
+    const next = addLobbyBot(lobbyBotsRef.current, participantsRef.current.length);
+    if (next.length === lobbyBotsRef.current.length) return;
+    lobbyBotsRef.current = next;
+    setLobbyBots(next);
+    void multiplayerService.sendPublicEvent({
+      type: 'LOBBY_BOTS_SYNC',
+      bots: next,
+      hostPeerId: localPeerId,
+    });
+  };
+
+  const handleRemoveLobbyBot = (botId: string) => {
+    if (!isRoomHostRef.current || !activeRoomCodeRef.current || canonicalStateRef.current) return;
+    const next = removeLobbyBot(lobbyBotsRef.current, botId);
+    lobbyBotsRef.current = next;
+    setLobbyBots(next);
+    void multiplayerService.sendPublicEvent({
+      type: 'LOBBY_BOTS_SYNC',
+      bots: next,
+      hostPeerId: localPeerId,
+    });
+  };
+
+  const handleFillLobbyBots = () => {
+    if (!isRoomHostRef.current || !activeRoomCodeRef.current || canonicalStateRef.current) return;
+    const next = fillLobbyBots(lobbyBotsRef.current, participantsRef.current.length);
+    lobbyBotsRef.current = next;
+    setLobbyBots(next);
+    void multiplayerService.sendPublicEvent({
+      type: 'LOBBY_BOTS_SYNC',
+      bots: next,
+      hostPeerId: localPeerId,
+    });
+  };
+
   const handleStartSoloMatch = (opts: {
     humanName: string;
-    humanRoleId: RoleId;
+    humanRoleId?: RoleId;
     ruleMode: RuleMode;
-    expansionEnabled: boolean;
-    playerCount: number;
   }) => {
     clearBotTimers();
+    scheduledDayBotDayRef.current = null;
     saveHostSnapshot(null);
     canonicalStateRef.current = null;
     lastBannerKeyRef.current = '';
@@ -880,16 +1073,32 @@ export function App() {
     setSuspectTags({});
     clearAllBubbles();
     setShowRoleReveal(true);
-    setGameState(initMatch(opts));
+
+    const nextState = initMatch({
+      humanName: opts.humanName,
+      humanRoleId: opts.humanRoleId,
+      previousKaryawanIds: lastSoloWasKaryawan ? ['p-human'] : [],
+      ruleMode: opts.ruleMode,
+    });
+
+    const humanGotKaryawan =
+      nextState.players.find((p) => p.id === nextState.humanPlayerId)?.roleId === 'karyawan';
+    setLastSoloWasKaryawan(humanGotKaryawan);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.setItem(SOLO_LAST_KARYAWAN_KEY, humanGotKaryawan ? '1' : '0');
+    }
+
+    setGameState(nextState);
   };
 
-  const handleStartMultiplayerMatch = (opts: {
-    ruleMode: RuleMode;
-    expansionEnabled: boolean;
-    playerCount: number;
-  }) => {
+  const handleStartMultiplayerMatch = (opts: { ruleMode: RuleMode }) => {
     if (!activeRoomCode || !isRoomHost) return;
+    const currentHumans = participantsRef.current.slice(0, MAX_ROOM_PLAYERS);
+    const currentBots = lobbyBotsRef.current;
+    if (currentHumans.length + currentBots.length !== PLAYER_COUNT) return;
+
     clearBotTimers();
+    scheduledDayBotDayRef.current = null;
     lastBannerKeyRef.current = '';
     autoTimeoutKeyRef.current = null;
     pendingNightRef.current = {};
@@ -905,15 +1114,19 @@ export function App() {
 
     const canonical = initMultiplayerMatch({
       roomCode: activeRoomCode,
-      participants: participants.slice(0, MAX_ROOM_PLAYERS).map((p) => ({
+      participants: currentHumans.map((p) => ({
         id: p.id,
         name: p.name,
       })),
+      bots: currentBots,
       localPeerId,
       ruleMode: opts.ruleMode,
-      expansionEnabled: opts.expansionEnabled,
-      playerCount: opts.playerCount,
+      previousKaryawanPeerIds: previousKaryawanPeerIdsRef.current,
     });
+
+    previousKaryawanPeerIdsRef.current = canonical.players
+      .filter((p) => p.isHuman && p.peerId && p.roleId === 'karyawan')
+      .map((p) => p.peerId!);
 
     setSuspectTags({});
     clearAllBubbles();
@@ -933,7 +1146,7 @@ export function App() {
     });
   };
 
-  const handleSubmitNightAction = () => {
+  const handleSubmitNightAction = (mutationGuessRole?: RoleId) => {
     if (!gameState) return;
     const human = gameState.players.find((p) => p.id === gameState.humanPlayerId);
     if (!human || human.roleId === 'hidden') return;
@@ -943,6 +1156,7 @@ export function App() {
           roleId: human.roleId,
           targetId: gameState.selectedTargetId ?? undefined,
           fraudSchemeId: selectedFraudSchemeId ?? undefined,
+          mutationGuessRole,
         }
       : null;
 
@@ -1029,59 +1243,7 @@ export function App() {
       setGameState(dayState);
     }
 
-    // Schedule automatic HRD Bot Sidak Absensi on Day 2+ if HRD is an alive bot
-    const botSidakPlan = chooseBotHrdSidakTarget(dayState);
-    if (botSidakPlan && (!dayState.isMultiplayer || isRoomHost)) {
-      const sidakTimer = window.setTimeout(() => {
-        const latest =
-          dayState.isMultiplayer && canonicalStateRef.current
-            ? canonicalStateRef.current
-            : gameStateRef.current;
-        if (!latest || latest.phase !== 'DAY' || latest.day !== dayState.day || latest.hrdSidakUsed) {
-          return;
-        }
-        const updated = applyHrdSidak(latest, botSidakPlan.targetId, botSidakPlan.actorId);
-        soundEngine.playSidak();
-        if (latest.isMultiplayer) {
-          broadcastStateSync(updated, { resetSubmissions: false });
-        } else {
-          setGameState(updated);
-        }
-      }, 6500);
-      botTimersRef.current.push(sidakTimer);
-    }
-
-    // Pace AI bot messages naturally across the countdown window
-    const botMsgs = generateBotDayMessages(dayState);
-    botMsgs.forEach((msg, idx) => {
-      const delayMs = 1200 + idx * 3800;
-      const timerId = window.setTimeout(() => {
-        const latest =
-          dayState.isMultiplayer && canonicalStateRef.current
-            ? canonicalStateRef.current
-            : gameStateRef.current;
-        if (!latest || latest.phase !== 'DAY' || latest.day !== dayState.day) return;
-        showSpeechBubble(msg.senderId, msg.body, msg.id);
-        if (dayState.isMultiplayer && canonicalStateRef.current) {
-          if (!canonicalStateRef.current.stream.some((s) => s.id === msg.id)) {
-            canonicalStateRef.current = {
-              ...canonicalStateRef.current,
-              stream: [...canonicalStateRef.current.stream, msg],
-            };
-            persistHostState(canonicalStateRef.current);
-          }
-        }
-        setGameState((curr) => {
-          if (!curr || curr.phase !== 'DAY' || curr.day !== dayState.day) return curr;
-          if (curr.stream.some((s) => s.id === msg.id)) return curr;
-          return { ...curr, stream: [...curr.stream, msg] };
-        });
-        if (dayState.isMultiplayer) {
-          void multiplayerService.sendPublicEvent({ type: 'CHAT_MSG', item: msg });
-        }
-      }, delayMs);
-      botTimersRef.current.push(timerId);
-    });
+    scheduleDayBotActions(dayState);
   };
 
   const handleSendChat = (text: string) => {
@@ -1176,25 +1338,29 @@ export function App() {
     }
   };
 
-  const handleUseHrdSidak = () => {
+  const handleUseHrdSkorsing = () => {
     if (!gameState || !gameState.selectedTargetId) return;
-    soundEngine.playSidak();
+    soundEngine.playSkorsing();
 
     if (!gameState.isMultiplayer) {
-      setGameState(applyHrdSidak(gameState, gameState.selectedTargetId));
+      setGameState(applyHrdSkorsing(gameState, gameState.selectedTargetId));
       return;
     }
 
     if (isRoomHost && canonicalStateRef.current) {
-      const updated = applyHrdSidak(
+      const updated = applyHrdSkorsing(
         canonicalStateRef.current,
         gameState.selectedTargetId,
         gameState.humanPlayerId
       );
-      broadcastStateSync(updated, { resetSubmissions: false });
+      if (shouldAdvanceReadyToVote(updated, getExcludedOfflinePlayerIds(updated))) {
+        triggerVotePhase(updated);
+      } else {
+        broadcastStateSync(updated, { resetSubmissions: false });
+      }
     } else if (hostPeerIdRef.current) {
       void multiplayerService.sendEncryptedTo(hostPeerIdRef.current, {
-        type: 'HRD_SIDAK',
+        type: 'HRD_SKORSING',
         targetId: gameState.selectedTargetId,
       });
     }
@@ -1245,10 +1411,16 @@ export function App() {
 
   const handlePlayAgain = () => {
     clearBotTimers();
+    scheduledDayBotDayRef.current = null;
     saveHostSnapshot(null);
     canonicalStateRef.current = null;
     if (gameState?.isMultiplayer && isRoomHost) {
       void multiplayerService.sendPublicEvent({ type: 'RETURN_TO_LOBBY' });
+      void multiplayerService.sendPublicEvent({
+        type: 'LOBBY_BOTS_SYNC',
+        bots: lobbyBotsRef.current,
+        hostPeerId: localPeerId,
+      });
     }
     setGameState(null);
     setSelectedFraudSchemeId(null);
@@ -1293,15 +1465,20 @@ export function App() {
           muted={muted}
           onToggleMute={handleToggleMute}
           onOpenGlossary={() => setGlossaryOpen(true)}
+          disallowKaryawanRandom={lastSoloWasKaryawan}
           onStartSoloMatch={handleStartSoloMatch}
           localPeerId={localPeerId}
           activeRoomCode={activeRoomCode}
           isRoomHost={isRoomHost}
           participants={participants}
+          lobbyBots={lobbyBots}
           roomStatus={roomStatus}
           roomError={roomError}
           onJoinOrCreateRoom={handleJoinOrCreateRoom}
           onLeaveRoom={handleLeaveRoom}
+          onAddLobbyBot={handleAddLobbyBot}
+          onRemoveLobbyBot={handleRemoveLobbyBot}
+          onFillLobbyBots={handleFillLobbyBots}
           onStartMultiplayerMatch={handleStartMultiplayerMatch}
         />
       ) : gameState.isMultiplayer && !mpRouletteAccepted && localPlayer && localRoleId ? (
@@ -1315,7 +1492,7 @@ export function App() {
             </div>
 
             <RouletteWheel
-              roleIds={getActiveRoleIds(gameState.expansionEnabled, gameState.playerCount)}
+              roleIds={getActiveRoleIds()}
               lockedRoleId={mpRouletteLockedRole}
               forcedRoleId={localRoleId}
               onRoleLocked={(r) => setMpRouletteLockedRole(r)}
@@ -1350,8 +1527,6 @@ export function App() {
           )} h-[100dvh] w-full flex overflow-hidden`}
         >
           <RoleCodexSidebar
-            expansionEnabled={gameState.expansionEnabled}
-            playerCount={gameState.playerCount}
             humanRoleId={localRoleId}
             deadRoleIds={deadRoleIds}
             isLight={isLight}
@@ -1397,8 +1572,6 @@ export function App() {
             {localRoleId && (
               <>
                 <RoleStrip
-                  expansionEnabled={gameState.expansionEnabled}
-                  playerCount={gameState.playerCount}
                   humanRoleId={localRoleId}
                   deadRoleIds={deadRoleIds}
                   isLight={isLight}
@@ -1413,6 +1586,8 @@ export function App() {
                   selectedTargetId={gameState.selectedTargetId}
                   orangDalamTargetId={gameState.orangDalamTargetId}
                   independentTaxGuessId={gameState.independentTaxGuessId}
+                  gudangProtectedId={gameState.gudangProtectedId}
+                  suspendedPlayerId={gameState.suspendedPlayerId}
                   lockedAction={Boolean(gameState.isMultiplayer && hasSubmittedPhaseAction)}
                   activeBubbles={activeBubbles}
                   suspectTags={suspectTags}
@@ -1435,18 +1610,17 @@ export function App() {
                 <ActionDock
                   state={gameState}
                   isMultiplayer={Boolean(gameState.isMultiplayer)}
-                  isHost={isRoomHost}
+                  isRoomHost={isRoomHost}
                   isLight={isLight}
                   hasSubmittedPhaseAction={hasSubmittedPhaseAction}
                   phaseProgress={phaseProgress}
-                  daySecondsLeft={phaseSecondsLeft}
                   selectedFraudSchemeId={selectedFraudSchemeId}
                   onSelectFraudScheme={setSelectedFraudSchemeId}
                   onSubmitNightAction={handleSubmitNightAction}
                   onForceResolveNight={handleForceResolveNight}
                   onProceedToDay={handleProceedToDay}
                   onSendChat={handleSendChat}
-                  onUseHrdSidak={handleUseHrdSidak}
+                  onUseHrdSkorsing={handleUseHrdSkorsing}
                   onToggleReadyVote={handleToggleReadyVote}
                   onSubmitVote={handleSubmitVote}
                   onForceResolveVote={handleForceResolveVote}

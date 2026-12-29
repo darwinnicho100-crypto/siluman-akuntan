@@ -137,11 +137,6 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ open, onClose }) =
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm text-slate-100">{role.name}</span>
-                    {role.isExpansion && (
-                      <span className="text-[10px] font-mono-ledger px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-                        EKSPANSI 8–10
-                      </span>
-                    )}
                   </div>
                   <span
                     className={`text-[10px] font-mono-ledger font-bold px-2 py-0.5 rounded border ${

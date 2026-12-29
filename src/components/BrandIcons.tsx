@@ -131,7 +131,7 @@ export const RoleEmblem: React.FC<{ roleId: RoleId; className?: string }> = ({
         </svg>
       );
     case 'hrd_kepatuhan':
-      // ID Badge + Eye Sidak
+      // ID Badge HRD
       return (
         <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
           <rect x="4" y="6" width="20" height="16" rx="3" fill="#065f46" stroke="#34d399" strokeWidth="2" />

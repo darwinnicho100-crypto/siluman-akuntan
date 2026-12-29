@@ -211,7 +211,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
             );
           }
 
-          if (item.kind === 'SIDAK_REVEAL') {
+          if (item.kind === 'SKORSING_NOTICE') {
             return (
               <article
                 key={item.id}
@@ -227,7 +227,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
                   }`}
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>{item.title ?? 'CEK ABSEN HRD'}</span>
+                  <span>{item.title ?? 'SKORSING HRD'}</span>
                 </div>
                 <p className="text-xs font-medium leading-snug">{item.body}</p>
               </article>

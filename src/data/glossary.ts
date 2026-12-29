@@ -30,22 +30,28 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
       'Krisis tata kelola dan gagal audit total karena bukti tidak memadai/pervasif. Jika opini jatuh ke TMP atau Kas menyentuh Rp 0 Jt, Tim Koruptor langsung menang.',
   },
   {
-    term: 'Dual Control (Pengendalian Ganda)',
+    term: 'Dual Control (Tahan Pencairan)',
     category: 'Pengendalian Internal',
     definition:
       'Mekanisme otorisasi dua lapis milik Kasir. Menahan 50% dana yang hendak dibobol bila tepat mengunci otorisasi Bos Koruptor.',
   },
   {
-    term: 'Vouching (Uji Bukti Transaksi)',
-    category: 'Prosedur Audit',
+    term: 'Bukti Serah Terima (Kepala Gudang)',
+    category: 'Pengendalian Internal',
     definition:
-      'Penelusuran dari catatan buku besar kembali ke dokumen sumber (faktur, surat tugas, bukti potong pajak) untuk memastikan transaksi benar-benar terjadi dan sah.',
+      'Catatan serah terima resmi untuk melindungi 1 pegawai dari seretan Orang Dalam saat Orang Dalam dipecat lewat voting. Tidak menahan Surat Mutasi Palsu.',
   },
   {
-    term: 'Opname Fisik Aset & Stok',
-    category: 'Prosedur Audit',
+    term: 'Skorsing (HRD)',
+    category: 'Tata Kelola',
     definition:
-      'Pemeriksaan keberadaan fisik persediaan gudang dan aset tetap untuk mencocokkan berita acara penghapusan atau penerimaan barang.',
+      'Wewenang sekali per game di siang hari untuk mencabut hak pilih 1 pegawai pada voting hari itu. Identitas HRD tetap rahasia.',
+  },
+  {
+    term: 'Surat Mutasi Palsu (Orang Dalam)',
+    category: 'Modus Fraud',
+    definition:
+      'Sekali per game mulai malam ke-2, Orang Dalam dapat menebak jabatan targetnya. Jika tepat, target langsung keluar dari game malam itu dan skill malamnya gagal.',
   },
   {
     term: 'Segregation of Duties (Pemisahan Tugas)',
@@ -57,12 +63,12 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
     term: 'Sidang Komite Audit',
     category: 'Tata Kelola',
     definition:
-      'Forum pengambilan keputusan pecat bersama. Jika suara seimbang (seri) atau mayoritas abstain (>50%), tidak ada pegawai yang dipecat dan Opini Audit tetap aman.',
+      'Forum pengambilan keputusan pecat bersama untuk 10 pemain. Jika suara seimbang (seri) atau mayoritas abstain (>50% pemilih sah), tidak ada pegawai yang dipecat.',
   },
   {
     term: 'Karyawan (Pegawai Umum)',
     category: 'Peran Tim Putih',
     definition:
-      'Pegawai jujur tanpa skill malam. Mengandalkan pengamatan diskusi siang, kecocokan argumen, dan suara voting untuk menyingkirkan Tim Koruptor.',
+      'Pegawai jujur tanpa skill malam. Mengandalkan diskusi siang dan suara voting. Tidak dapat diterima dua game berturut-turut oleh pemain yang sama.',
   },
 ];

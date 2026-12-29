@@ -8,6 +8,7 @@ interface RouletteWheelProps {
   roleIds: RoleId[];
   lockedRoleId: RoleId | null;
   forcedRoleId?: RoleId | null; // Deterministic target role for Multiplayer
+  excludedRandomRoleIds?: RoleId[];
   onRoleLocked: (roleId: RoleId) => void;
   onAcceptAndEnter: () => void;
 }
@@ -29,6 +30,7 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
   roleIds,
   lockedRoleId,
   forcedRoleId,
+  excludedRandomRoleIds,
   onRoleLocked,
   onAcceptAndEnter,
 }) => {
@@ -125,8 +127,13 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
     setIsSpinning(true);
 
     const forcedIdx = forcedRoleId ? roleIds.indexOf(forcedRoleId) : -1;
+    const excluded = new Set(excludedRandomRoleIds ?? []);
+    const eligibleIndices = roleIds
+      .map((r, i) => (!excluded.has(r) ? i : -1))
+      .filter((i) => i >= 0);
+    const fallbackPool = eligibleIndices.length > 0 ? eligibleIndices : roleIds.map((_, i) => i);
     const chosenIndex =
-      forcedIdx >= 0 ? forcedIdx : Math.floor(Math.random() * roleIds.length);
+      forcedIdx >= 0 ? forcedIdx : fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
     const sliceAngle = (Math.PI * 2) / roleIds.length;
     const targetSliceCenter = chosenIndex * sliceAngle + sliceAngle / 2;
     const desiredFinalAngle = -Math.PI / 2 - targetSliceCenter;

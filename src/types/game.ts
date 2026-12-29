@@ -43,10 +43,10 @@ export interface RoleDefinition {
   nightPrompt: string;
   summary: string;
   details: string;
-  isExpansion?: boolean;
   needsNightTarget: boolean;
   choosesFraudScheme?: boolean;
-  hasDaySidak?: boolean;
+  hasDaySkorsing?: boolean;
+  hasNightMutation?: boolean;
 }
 
 export interface FraudScheme {
@@ -59,6 +59,13 @@ export interface FraudScheme {
   divisionChain: [string, string, string];
   headline: string;
   evidenceSnippet: string;
+}
+
+export interface LobbyBot {
+  id: string;
+  name: string;
+  initials: string;
+  avatarColor: string;
 }
 
 export interface Player {
@@ -81,6 +88,7 @@ export interface NightActionSubmission {
   roleId: RoleId;
   targetId?: string;
   fraudSchemeId?: FraudSchemeId;
+  mutationGuessRole?: RoleId;
 }
 
 export interface MorningMemo {
@@ -108,7 +116,7 @@ export type StreamItemKind =
   | 'SYSTEM'
   | 'MEMO'
   | 'PRIVATE_REPORT'
-  | 'SIDAK_REVEAL'
+  | 'SKORSING_NOTICE'
   | 'CHAT'
   | 'VOTE_RESULT';
 
@@ -164,13 +172,14 @@ export interface GameState {
   opinion: AuditOpinion;
   wrongFires: number;
   maxWrongFires: number;
-  expansionEnabled: boolean;
-  playerCount: number;
   players: Player[];
   humanPlayerId: string;
   isMultiplayer?: boolean;
   roomCode?: string;
-  hrdSidakUsed: boolean;
+  hrdSkorsingUsed: boolean;
+  suspendedPlayerId: string | null;
+  gudangProtectedId: string | null;
+  orangDalamMutationUsed: boolean;
   /** Remaining seconds for current timed phase (synced relative to receiver clock, not host clock) */
   phaseRemainingSec?: number | null;
   /** Total duration in seconds of the current timed phase */

@@ -8,13 +8,15 @@ import {
   Link2,
   LogOut,
   Play,
+  Plus,
   Users,
   Volume2,
   VolumeX,
   WifiOff,
   Wrench,
+  X,
 } from 'lucide-react';
-import { getActiveRoleIds, ROLES } from '../data/roles';
+import { getActiveRoleIds, PLAYER_COUNT, ROLES } from '../data/roles';
 import {
   generateRoomCode,
   getInviteLink,
@@ -22,7 +24,7 @@ import {
   parseRoomCodeFromUrl,
   RoomParticipant,
 } from '../services/multiplayer';
-import { RoleId, RuleMode } from '../types/game';
+import { LobbyBot, RoleId, RuleMode } from '../types/game';
 import { soundEngine } from '../utils/sound';
 import { FactionEmblem, RoleEmblem, SilumanLogo } from './BrandIcons';
 import { RouletteWheel } from './RouletteWheel';
@@ -31,17 +33,17 @@ interface LobbyScreenProps {
   muted: boolean;
   onToggleMute: () => void;
   onOpenGlossary: () => void;
+  disallowKaryawanRandom: boolean;
   onStartSoloMatch: (opts: {
     humanName: string;
-    humanRoleId: RoleId;
+    humanRoleId?: RoleId;
     ruleMode: RuleMode;
-    expansionEnabled: boolean;
-    playerCount: number;
   }) => void;
   localPeerId: string;
   activeRoomCode: string | null;
   isRoomHost: boolean;
   participants: RoomParticipant[];
+  lobbyBots: LobbyBot[];
   roomStatus: string | null;
   roomError?: string | null;
   onJoinOrCreateRoom: (
@@ -50,33 +52,35 @@ interface LobbyScreenProps {
     asHost: boolean
   ) => { ok: boolean; error?: string };
   onLeaveRoom: () => void;
-  onStartMultiplayerMatch: (opts: {
-    ruleMode: RuleMode;
-    expansionEnabled: boolean;
-    playerCount: number;
-  }) => void;
+  onAddLobbyBot: () => void;
+  onRemoveLobbyBot: (botId: string) => void;
+  onFillLobbyBots: () => void;
+  onStartMultiplayerMatch: (opts: { ruleMode: RuleMode }) => void;
 }
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   muted,
   onToggleMute,
   onOpenGlossary,
+  disallowKaryawanRandom,
   onStartSoloMatch,
   localPeerId,
   activeRoomCode,
   isRoomHost,
   participants,
+  lobbyBots,
   roomError,
   onJoinOrCreateRoom,
   onLeaveRoom,
+  onAddLobbyBot,
+  onRemoveLobbyBot,
+  onFillLobbyBots,
   onStartMultiplayerMatch,
 }) => {
   const initialRoomFromUrl = parseRoomCodeFromUrl();
   const [mode, setMode] = useState<'multiplayer' | 'solo'>('multiplayer');
   const [ruleMode, setRuleMode] = useState<RuleMode>('basic');
   const [playerName, setPlayerName] = useState('Darwin');
-  const [expansionEnabled, setExpansionEnabled] = useState(false);
-  const [playerCount, setPlayerCount] = useState(7);
   const [lockedRoleId, setLockedRoleId] = useState<RoleId | null>(null);
   const [devOpen, setDevOpen] = useState(false);
 
@@ -89,14 +93,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     if (activeRoomCode) setMode('multiplayer');
   }, [activeRoomCode]);
 
-  const activeRoleIds = getActiveRoleIds(expansionEnabled, playerCount);
+  const activeRoleIds = getActiveRoleIds();
   const mpConfigured = isMultiplayerConfigured();
-
-  const handleToggleExpansion = (checked: boolean) => {
-    if (lockedRoleId && mode === 'solo') return;
-    setExpansionEnabled(checked);
-    setPlayerCount(checked ? 10 : 7);
-  };
 
   const handleCreateRoom = () => {
     soundEngine.playClick();
@@ -131,21 +129,27 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     onDone();
   };
 
-  const effectiveTotalSeats =
-    expansionEnabled || participants.length > 7
-      ? Math.max(8, Math.min(10, Math.max(playerCount, participants.length)))
-      : 7;
-  const botFillCount = Math.max(0, effectiveTotalSeats - participants.length);
+  const totalSeatsFilled = participants.length + lobbyBots.length;
+  const canStartMultiplayer = isRoomHost && totalSeatsFilled === PLAYER_COUNT;
   const lockedRole = lockedRoleId ? ROLES[lockedRoleId] : null;
+
+  const seatSlots = Array.from({ length: PLAYER_COUNT }, (_, idx) => {
+    if (idx < participants.length) {
+      return { kind: 'human' as const, seat: idx + 1, participant: participants[idx] };
+    }
+    const botIdx = idx - participants.length;
+    if (botIdx < lobbyBots.length) {
+      return { kind: 'bot' as const, seat: idx + 1, bot: lobbyBots[botIdx] };
+    }
+    return { kind: 'empty' as const, seat: idx + 1 };
+  });
 
   return (
     <div className="bg-stage bg-phase-lobby h-[100dvh] w-full flex flex-col overflow-hidden">
-      {/* Subtle Ambient Floating Watermark */}
       <div className="pointer-events-none fixed right-6 bottom-6 opacity-[0.06] animate-float-slow z-0">
         <SilumanLogo className="w-52 h-52" />
       </div>
 
-      {/* Minimal Header */}
       <header className="relative z-10 shrink-0 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <SilumanLogo className="w-9 h-9" />
@@ -177,10 +181,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </div>
       </header>
 
-      {/* Main Stage */}
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto ledger-scroll px-3 sm:px-6 pb-4 flex justify-center">
         <div className="w-full max-w-2xl space-y-3 my-auto">
-          {/* Primary Play Mode Switcher — Multiplayer First */}
           <div className="grid grid-cols-2 gap-1.5 bg-slate-950/75 p-1 rounded-lg border border-slate-800/80 backdrop-blur-md">
             <button
               type="button"
@@ -215,20 +217,21 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </button>
           </div>
 
-          {/* Rule Mode Toggle: Mode Dasar (Default) vs Mode Pro */}
           <div className="rounded-lg bg-[#0e131c]/88 backdrop-blur-md border border-slate-800/90 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-heading text-xs font-bold text-slate-300">Aturan Main</span>
-              <div className="grid grid-cols-2 gap-1 bg-slate-950/90 p-0.5 rounded-md border border-slate-800">
+              <span className="text-[11px] font-mono-ledger text-slate-400">
+                10 PEMAIN • 10 PERAN UNIK
+              </span>
+              <div className="inline-flex rounded-md bg-slate-950 p-0.5 border border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
                     setRuleMode('basic');
                   }}
-                  className={`px-2.5 py-1 rounded text-[11px] font-heading font-bold transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded text-[11px] font-heading font-bold cursor-pointer transition ${
                     ruleMode === 'basic'
-                      ? 'bg-amber-600 text-slate-950'
+                      ? 'bg-amber-500 text-slate-950'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -240,9 +243,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                     soundEngine.playClick();
                     setRuleMode('pro');
                   }}
-                  className={`px-2.5 py-1 rounded text-[11px] font-heading font-bold transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded text-[11px] font-heading font-bold cursor-pointer transition ${
                     ruleMode === 'pro'
-                      ? 'bg-amber-600 text-slate-950'
+                      ? 'bg-amber-500 text-slate-950'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
@@ -251,207 +254,290 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </div>
             </div>
 
-            {ruleMode === 'basic' ? (
-              <ol className="text-[11px] text-slate-300 space-y-0.5 leading-snug list-decimal list-inside">
-                <li>Ada koruptor di kantor yang tiap malam mencuri kas.</li>
-                <li>Tiap malam, setiap peran punya 1 aksi simpel (cek, tahan pencairan, bobol kas, atau tandai tumbal).</li>
-                <li>Tiap siang, diskusi singkat lalu voting pecat 1 orang.</li>
-              </ol>
-            ) : (
-              <p className="text-[11px] text-slate-400 leading-snug">
-                Mode lengkap dengan 5 skema fraud, Rantai 3 Divisi, Opini Audit (WTP–TMP), dan Kamus Audit.
-              </p>
+            {mode === 'multiplayer' && !activeRoomCode && (
+              <div className="space-y-2.5 pt-1">
+                <div>
+                  <label className="block text-[11px] font-mono-ledger text-slate-400 mb-1">
+                    NAMA KAMU
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={18}
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    placeholder="Masukkan nama..."
+                    className="w-full px-3 py-2 rounded-md bg-slate-950 border border-slate-700/90 text-sm text-slate-100 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+
+                {!mpConfigured ? (
+                  <div className="p-2.5 rounded-md bg-red-950/40 border border-red-800/70 text-xs text-red-200 flex items-center gap-2">
+                    <WifiOff className="w-4 h-4 shrink-0" />
+                    <span>Server Main Bareng belum aktif. Pakai tab Coba Sendiri dulu.</span>
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCreateRoom}
+                      className="py-2.5 px-3 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-heading font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+                    >
+                      <Crown className="w-4 h-4" />
+                      <span>Buat Room Baru</span>
+                    </button>
+
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={roomCodeInput}
+                        onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
+                        placeholder="KODE ROOM"
+                        className="flex-1 min-w-0 px-2.5 py-2 rounded-md bg-slate-950 border border-slate-700/90 font-mono-ledger text-xs sm:text-sm uppercase tracking-widest text-amber-300 focus:outline-none focus:border-amber-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleJoinRoom}
+                        className="px-3.5 py-2 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-heading font-bold text-xs sm:text-sm cursor-pointer transition"
+                      >
+                        Masuk
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(mpMessage || roomError) && (
+                  <div className="text-xs text-red-300 bg-red-950/40 border border-red-800/70 rounded px-2.5 py-1.5">
+                    {mpMessage ?? roomError}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {mode === 'multiplayer' && activeRoomCode && (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded-md px-3 py-2">
+                  <div>
+                    <div className="text-[10px] font-mono-ledger text-slate-400">KODE ROOM</div>
+                    <div className="font-mono-ledger text-lg font-bold tracking-[0.2em] text-amber-300">
+                      {activeRoomCode}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(activeRoomCode, () => {
+                          setCopiedCode(true);
+                          window.setTimeout(() => setCopiedCode(false), 1800);
+                        })
+                      }
+                      className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>Salin</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(getInviteLink(activeRoomCode), () => {
+                          setCopiedLink(true);
+                          window.setTimeout(() => setCopiedLink(false), 1800);
+                        })
+                      }
+                      className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5" />}
+                      <span>Link</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onLeaveRoom}
+                      className="p-1.5 rounded bg-red-950/60 hover:bg-red-900/70 border border-red-800/70 text-red-300 cursor-pointer"
+                      title="Keluar Room"
+                      aria-label="Keluar Room"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono-ledger text-slate-300">
+                    <span>
+                      KURSI TERISI: <strong className="text-amber-300">{totalSeatsFilled}/10</strong>
+                    </span>
+                    <span className="text-slate-400">
+                      {participants.length} pemain • {lobbyBots.length} bot
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {seatSlots.map((slot) => {
+                      if (slot.kind === 'human') {
+                        const p = slot.participant;
+                        return (
+                          <div
+                            key={p.id}
+                            className="px-2.5 py-1.5 rounded-md bg-slate-950/90 border border-slate-700/90 flex items-center justify-between gap-1.5 text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-mono-ledger text-[10px] text-slate-500">
+                                #{slot.seat}
+                              </span>
+                              {p.isHost && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                              <span className="font-heading font-bold text-slate-100 truncate">
+                                {p.name}
+                              </span>
+                            </div>
+                            {p.id === localPeerId && (
+                              <span className="text-[10px] font-mono-ledger text-amber-400 shrink-0">
+                                Kamu
+                              </span>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      if (slot.kind === 'bot') {
+                        const b = slot.bot;
+                        return (
+                          <div
+                            key={b.id}
+                            className="px-2.5 py-1.5 rounded-md bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-1.5 text-xs"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-mono-ledger text-[10px] text-slate-500">
+                                #{slot.seat}
+                              </span>
+                              <Bot className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                              <span className="font-heading font-semibold text-slate-300 truncate">
+                                {b.name}
+                              </span>
+                            </div>
+                            {isRoomHost ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundEngine.playClick();
+                                  onRemoveLobbyBot(b.id);
+                                }}
+                                className="p-0.5 rounded hover:bg-red-950 text-slate-400 hover:text-red-300 cursor-pointer shrink-0"
+                                title="Hapus bot"
+                                aria-label={`Hapus ${b.name}`}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            ) : (
+                              <span className="text-[10px] font-mono-ledger text-sky-400 shrink-0">
+                                Bot
+                              </span>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={`empty-${slot.seat}`}
+                          className="px-2.5 py-1.5 rounded-md bg-slate-950/35 border border-dashed border-slate-800 flex items-center gap-1.5 text-xs text-slate-500"
+                        >
+                          <span className="font-mono-ledger text-[10px]">#{slot.seat}</span>
+                          <span>Kursi kosong</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {isRoomHost ? (
+                  <div className="space-y-2 pt-0.5">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={totalSeatsFilled >= PLAYER_COUNT}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onAddLobbyBot();
+                        }}
+                        className="py-2 px-2.5 rounded-md bg-slate-800 hover:bg-slate-700 disabled:bg-slate-900 disabled:text-slate-600 border border-slate-700 text-slate-100 font-heading font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Tambah Bot</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={totalSeatsFilled >= PLAYER_COUNT}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onFillLobbyBots();
+                        }}
+                        className="py-2 px-2.5 rounded-md bg-sky-900/70 hover:bg-sky-800/80 disabled:bg-slate-900 disabled:text-slate-600 border border-sky-700/70 text-sky-100 font-heading font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      >
+                        <Bot className="w-3.5 h-3.5" />
+                        <span>Isi Semua Bot</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!canStartMultiplayer}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onStartMultiplayerMatch({ ruleMode });
+                      }}
+                      className="w-full py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-heading font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+                    >
+                      <Play className="w-4 h-4" />
+                      <span>
+                        {canStartMultiplayer
+                          ? 'MULAI GAME (10 PEMAIN)'
+                          : `BUTUH 10 PEMAIN (${totalSeatsFilled}/10)`}
+                      </span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="text-center text-xs font-mono-ledger text-amber-300 bg-slate-950/70 border border-slate-800 rounded-md py-2">
+                    Menunggu Host melengkapi 10 kursi dan memulai game...
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
-          {mode === 'multiplayer' ? (
-            <div className="rounded-xl bg-[#0e131c]/88 backdrop-blur-md border border-slate-800/90 p-4 sm:p-5 space-y-4 shadow-2xl">
-              {!activeRoomCode ? (
-                <>
-                  {!mpConfigured && (
-                    <div className="px-3 py-2 rounded-lg bg-amber-950/50 border border-amber-700/70 text-xs text-amber-200 flex items-center gap-2">
-                      <WifiOff className="w-4 h-4 shrink-0 text-amber-400" />
-                      <span>Koneksi Main Bareng belum aktif. Kamu bisa pakai Coba Sendiri dulu.</span>
-                    </div>
-                  )}
-
-                  <div className="space-y-3">
-                    <input
-                      type="text"
-                      value={playerName}
-                      onChange={(e) => setPlayerName(e.target.value)}
-                      maxLength={20}
-                      className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950/90 border border-slate-700/80 text-sm text-slate-100 focus:outline-none focus:border-amber-500"
-                      placeholder="Namamu..."
-                    />
-
-                    <div className="grid sm:grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        disabled={!mpConfigured}
-                        onClick={handleCreateRoom}
-                        className="py-2.5 px-4 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-heading font-bold text-sm cursor-pointer transition"
-                      >
-                        Buat Room Baru
-                      </button>
-
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          value={roomCodeInput}
-                          onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
-                          maxLength={6}
-                          placeholder="KODE ROOM"
-                          className="flex-1 px-3 py-2 rounded-lg bg-slate-950/90 border border-slate-700/80 font-mono-ledger text-sm tracking-widest uppercase text-amber-300 focus:outline-none focus:border-amber-500"
-                        />
-                        <button
-                          type="button"
-                          disabled={!mpConfigured}
-                          onClick={handleJoinRoom}
-                          className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:text-slate-500 border border-slate-700 font-heading font-bold text-xs text-slate-100 cursor-pointer transition"
-                        >
-                          Masuk
-                        </button>
-                      </div>
-                    </div>
-
-                    {(mpMessage || roomError) && <div className="text-xs text-red-400 font-semibold">{mpMessage || roomError}</div>}
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono-ledger text-xl font-black tracking-[0.2em] text-amber-300">
-                        {activeRoomCode}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyText(activeRoomCode, () => {
-                            setCopiedCode(true);
-                            setTimeout(() => setCopiedCode(false), 1800);
-                          })
-                        }
-                        className="p-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer"
-                        title="Salin Kode"
-                      >
-                        {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyText(getInviteLink(activeRoomCode), () => {
-                            setCopiedLink(true);
-                            setTimeout(() => setCopiedLink(false), 1800);
-                          })
-                        }
-                        className="px-2.5 py-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Link2 className="w-3.5 h-3.5" />}
-                        <span>{copiedLink ? 'Tersalin' : 'Link Ajak Teman'}</span>
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        onLeaveRoom();
-                      }}
-                      className="px-2.5 py-1.5 rounded bg-red-950/60 hover:bg-red-900/70 border border-red-800/70 text-xs text-red-300 flex items-center gap-1 cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Keluar</span>
-                    </button>
-                  </div>
-
-                  {/* Participants */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-mono-ledger text-slate-400">
-                      <span>Pemain ({participants.length}/{effectiveTotalSeats})</span>
-                      {botFillCount > 0 && <span>+{botFillCount} Bot pengisi</span>}
-                    </div>
-                    <div className="grid sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto ledger-scroll">
-                      {participants.map((p, idx) => (
-                        <div
-                          key={p.id}
-                          className="px-3 py-2 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between text-xs"
-                        >
-                          <span className="font-heading font-semibold text-slate-100 truncate">
-                            #{idx + 1} {p.name}
-                            {p.id === localPeerId && <span className="text-amber-400 ml-1">(Kamu)</span>}
-                          </span>
-                          {p.isHost && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {isRoomHost && (
-                    <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-950/60 border border-slate-800 cursor-pointer">
-                      <span className="font-heading text-xs font-bold text-slate-200">
-                        Peran Tambahan (10 Pemain)
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={expansionEnabled}
-                        onChange={(e) => handleToggleExpansion(e.target.checked)}
-                        className="accent-amber-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-                  )}
-
-                  {isRoomHost ? (
-                    <button
-                      type="button"
-                      disabled={participants.length < 2}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        onStartMultiplayerMatch({
-                          ruleMode,
-                          expansionEnabled,
-                          playerCount: effectiveTotalSeats,
-                        });
-                      }}
-                      className="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-heading font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition"
-                    >
-                      <Play className="w-4 h-4" />
-                      <span>{participants.length < 2 ? 'Menunggu Minimal 2 Pemain' : 'MULAI GAME'}</span>
-                    </button>
-                  ) : (
-                    <div className="text-center text-xs font-mono-ledger text-amber-300 py-1">
-                      Menunggu Host memulai...
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : (
-            /* Solo Card */
-            <div className="rounded-xl bg-[#0e131c]/88 backdrop-blur-md border border-slate-800/90 p-4 sm:p-5 grid md:grid-cols-2 gap-5 items-center shadow-2xl">
-              <div className="space-y-3.5">
-                <input
-                  type="text"
-                  value={playerName}
-                  onChange={(e) => setPlayerName(e.target.value)}
-                  maxLength={20}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950/90 border border-slate-700/80 text-sm text-slate-100 focus:outline-none focus:border-amber-500"
-                  placeholder="Namamu..."
-                />
-
-                <label className="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-950/60 border border-slate-800 cursor-pointer">
-                  <span className="font-heading text-xs font-bold text-slate-200">
-                    Peran Tambahan (10 Pemain)
-                  </span>
+          {mode === 'solo' && (
+            <div className="rounded-lg bg-[#0e131c]/88 backdrop-blur-md border border-slate-800/90 p-3 sm:p-4 grid md:grid-cols-[1fr_auto] gap-4 items-center">
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[11px] font-mono-ledger text-slate-400 mb-1">
+                    NAMA KAMU
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={expansionEnabled}
-                    disabled={Boolean(lockedRoleId)}
-                    onChange={(e) => handleToggleExpansion(e.target.checked)}
-                    className="accent-amber-500 w-4 h-4 cursor-pointer"
+                    type="text"
+                    maxLength={18}
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    placeholder="Masukkan nama..."
+                    className="w-full px-3 py-2 rounded-md bg-slate-950 border border-slate-700/90 text-sm text-slate-100 focus:outline-none focus:border-amber-500"
                   />
-                </label>
+                </div>
+
+                {!lockedRole && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onStartSoloMatch({
+                        humanName: playerName.trim() || 'Kamu',
+                        ruleMode,
+                      });
+                    }}
+                    className="w-full py-2.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-heading font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+                  >
+                    <Play className="w-4 h-4" />
+                    <span>MAIN SOLO (1 + 9 BOT)</span>
+                  </button>
+                )}
 
                 {lockedRole && (
                   <div className="animate-card-in p-3 rounded-lg bg-slate-950/85 border border-amber-500/80 flex items-start gap-3">
@@ -476,6 +562,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 <RouletteWheel
                   roleIds={activeRoleIds}
                   lockedRoleId={lockedRoleId}
+                  excludedRandomRoleIds={disallowKaryawanRandom ? ['karyawan'] : undefined}
                   onRoleLocked={(r) => setLockedRoleId(r)}
                   onAcceptAndEnter={() => {
                     if (!lockedRoleId) return;
@@ -483,8 +570,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       humanName: playerName.trim() || 'Kamu',
                       humanRoleId: lockedRoleId,
                       ruleMode,
-                      expansionEnabled,
-                      playerCount,
                     });
                   }}
                 />
@@ -492,7 +577,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </div>
           )}
 
-          {/* Subtle Dev Quick-Role Picker (Solo) */}
           {mode === 'solo' && (
             <div className="text-center">
               <button
@@ -518,8 +602,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                             humanName: playerName.trim() || 'Kamu',
                             humanRoleId: rid,
                             ruleMode,
-                            expansionEnabled,
-                            playerCount,
                           });
                         }}
                         className="px-2 py-1 rounded bg-slate-900 hover:bg-amber-600 hover:text-slate-950 border border-slate-700 text-[11px] font-heading font-semibold text-slate-200 flex items-center gap-1 cursor-pointer transition"
