@@ -57,14 +57,6 @@ export function generateBotNightAction(
     return { actorId: bot.id, roleId: botRoleId, targetId: target?.id };
   }
 
-  if (botRoleId === 'pemalsu_ttd') {
-    const whiteTargets = aliveOthers.filter((p) => roleOf(p).faction === 'PUTIH');
-    const nonBlackOthers = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
-    const pool = whiteTargets.length > 0 ? whiteTargets : nonBlackOthers.length > 0 ? nonBlackOthers : aliveOthers;
-    const target = pool.length > 0 ? pickRandom(pool, rng) : undefined;
-    return { actorId: bot.id, roleId: botRoleId, targetId: target?.id };
-  }
-
   if (botRoleId === 'kasir_utama') {
     const suspMap = state.botSuspicion[bot.id] ?? {};
     const aliveAll = state.players.filter((p) => p.isAlive);
@@ -141,10 +133,6 @@ export function generateBotDayMessages(
   const memo = state.currentMemo;
   const chain = memo.divisionChain;
   const schemeName = memo.scheme.name;
-  const framedLead = memo.framedLeadPlayerName;
-  const framerActedToday = Boolean(
-    state.nightActionsHistory[state.day]?.some((a) => a.roleId === 'pemalsu_ttd')
-  );
   const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
   const shuffled = [...aliveBots].sort(() => rng() - 0.5);
@@ -163,22 +151,14 @@ export function generateBotDayMessages(
 
     if (role.faction === 'HITAM') {
       const whiteOthers = aliveOthers.filter((p) => roleOf(p).faction === 'PUTIH');
-      const scapegoat =
-        (framedLead && whiteOthers.find((p) => p.name === framedLead)) ||
-        (whiteOthers.length > 0 ? pickRandom(whiteOthers, rng) : topSuspect);
+      const scapegoat = whiteOthers.length > 0 ? pickRandom(whiteOthers, rng) : topSuspect;
       const targetName = scapegoat?.name.replace(' (Bot)', '') ?? 'seseorang';
-      const leadName = framedLead?.replace(' (Bot)', '');
-      const lines = leadName
-        ? [
-            `Ada bekas tanda tangan atas nama ${leadName} pagi ini. Jelasin dong!`,
-            `Menurutku ${targetName} paling mencurigakan hari ini.`,
-          ]
-        : [
-            `Aku aman kok, justru ${targetName} mencurigakan.`,
-            isPro
-              ? `Kasus ${schemeName} ini ngarah ke rantai ${chain.join(', ')}. Aku curiga ${targetName}.`
-              : `Kas kantor bocor lagi. Aku curiga sama ${targetName}.`,
-          ];
+      const lines = [
+        `Aku aman kok, justru ${targetName} mencurigakan.`,
+        isPro
+          ? `Kasus ${schemeName} ini ngarah ke rantai ${chain.join(', ')}. Aku curiga ${targetName}.`
+          : `Kas kantor bocor lagi. Aku curiga sama ${targetName}.`,
+      ];
       body = pickRandom(lines, rng);
     } else if (role.faction === 'NETRAL') {
       if (bot.roleId === 'konsultan_eksternal') {
@@ -191,26 +171,24 @@ export function generateBotDayMessages(
       const lockedName = report?.targetName?.replace(' (Bot)', '') ?? 'satu orang';
       if (memo.dualControlHalved) {
         body = `Semalam aku kunci otorisasi transaksi ${lockedName} dan separuh pencairan kas tertahan! ${lockedName} jelas Bos Koruptor!`;
-      } else if (memo.wasBlockedByCutoff) {
-        body = isSelf
-          ? 'Semalam aku kunci otorisasi transaksiku sendiri dan fitnah ke aku gagal. Aku aman!'
-          : `Semalam aku kunci otorisasi transaksi ${lockedName} dan fitnah ke dia gagal. ${lockedName} aman!`;
       } else {
         body = isSelf
           ? 'Semalam aku kunci otorisasi transaksiku sendiri, aman.'
           : `Semalam aku kunci otorisasi transaksi ${lockedName}, aman.`;
       }
+    } else if (bot.roleId === 'karyawan') {
+      const lines = [
+        'Aku karyawan biasa, kasih info hasil cek semalam dong biar nggak salah pecat.',
+        'Jangan buru-buru voting sebelum pengecek buka suara.',
+      ];
+      body = pickRandom(lines, rng);
     } else {
       if (report && report.isSuspiciousResult && report.targetName) {
         const tName = report.targetName.replace(' (Bot)', '');
-        body = framerActedToday
-          ? `Hasil ${role.abilityName} semalam: ${tName} mencurigakan! (Hati-hati bisa kena fitnah, tapi coba jelasin ${tName})`
-          : `Hasil ${role.abilityName} semalam: ${tName} KORUPTOR! Coba jelasin ${tName}.`;
+        body = `Hasil ${role.abilityName} semalam: ${tName} KORUPTOR! Coba jelasin ${tName}.`;
       } else if (report && report.targetName) {
         const tName = report.targetName.replace(' (Bot)', '');
-        body = framedLead && framerActedToday
-          ? `Hasil ${role.abilityName} semalam: ${tName} bersih. Soal ${framedLead.replace(' (Bot)', '')}, hati-hati kena fitnah!`
-          : `Hasil ${role.abilityName} semalam: ${tName} bersih.`;
+        body = `Hasil ${role.abilityName} semalam: ${tName} bersih.`;
       } else {
         body = isPro
           ? `Cek rantai ${chain.join(', ')} pagi ini. Jangan sampai salah pecat.`
@@ -249,8 +227,6 @@ export function chooseBotVote(
   if (role.faction === 'HITAM') {
     const whiteTargets = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
     if (whiteTargets.length === 0) return 'ABSTAIN';
-    const framed = whiteTargets.find((p) => p.isFramedTonight);
-    if (framed && rng() < 0.85) return framed.id;
     const sorted = [...whiteTargets].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
     return sorted[0].id;
   }

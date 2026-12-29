@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getActiveRoleIds, getRoleSummary, ROLES } from '../data/roles';
+import { getActiveRoleIds, ROLES } from '../data/roles';
+import { isValidHostSnapshot } from '../App';
 import {
   applyHrdSidak,
   checkWinCondition,
@@ -102,7 +103,6 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
       } else {
         expect(p.roleId).toBe('hidden');
       }
-      expect(p.isFramedTonight).toBeUndefined();
       expect(p.isProtectedTonight).toBeUndefined();
     }
 
@@ -254,30 +254,153 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
     expect(personalizeGameState(state, 'peer-11')).toBeNull();
   });
 
-  it('H1, H7, H8-H11: Role copy accuracy and makelar_faktur removed', () => {
+  it('H1, H7, H8-H11: Role copy accuracy, removed roles absent, and Kasir text always concise', () => {
     expect('makelar_faktur' in ROLES).toBe(false);
+    expect(Object.keys(ROLES)).not.toContain('pemalsu_ttd');
     expect(ROLES.petugas_pajak_independen.abilityName).toBe('Tunjuk Bos');
     expect(ROLES.petugas_pajak_independen.summary).toBe(
       'Tunjuk 1 pegawai yang kamu yakini Bos Koruptor. Kalau benar dan kamu masih bertahan, kamu menang saat game selesai.'
     );
-    expect(getRoleSummary('kasir_utama', false)).toBe(
+    expect(ROLES.kasir_utama.summary).toBe(
       'Kunci otorisasi 1 pegawai tiap malam. Kalau dia Bos Koruptor, uang yang hilang cuma setengah.'
     );
-    expect(getRoleSummary('kasir_utama', true)).toContain('fitnah');
     expect(ROLES.konsultan_eksternal.summary).toContain('Orang Dalam');
+    expect(ROLES.karyawan.needsNightTarget).toBe(false);
+    expect(ROLES.karyawan.faction).toBe('PUTIH');
   });
 
-  it('H2 & H3: 7-player match logs and bot chat contain no fitnah wording and no "dijaga Kasir"', () => {
-    const state = initMatch({ humanRoleId: 'auditor_internal', rng: seededRng(21) });
-    const morning = resolveNight(state, null, seededRng(22));
-    for (const entry of morning.matchLog) {
-      expect(entry.text.toLowerCase()).not.toContain('fitnah');
-      expect(entry.text.toLowerCase()).not.toContain('dijaga kasir');
+  it('Roster has exactly 2 koruptor at 7-10 players and strict two-outcome checks at every size', () => {
+    for (const count of [7, 8, 9, 10]) {
+      const roles = getActiveRoleIds(count > 7, count);
+      expect(roles).toHaveLength(count);
+      const blacks = roles.filter((r) => ROLES[r].faction === 'HITAM');
+      expect(blacks).toEqual(['dalang_fraud', 'orang_dalam']);
+
+      const state = initMatch({
+        humanRoleId: 'auditor_internal',
+        expansionEnabled: count > 7,
+        playerCount: count,
+        rng: seededRng(200 + count),
+      });
+      const koruptor = state.players.find((p) => ROLES[p.roleId as RoleId].faction === 'HITAM')!;
+      const honest = state.players.find(
+        (p) => p.id !== state.humanPlayerId && ROLES[p.roleId as RoleId].faction === 'PUTIH'
+      )!;
+      const mGuilty = resolveNight(
+        state,
+        { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: koruptor.id },
+        seededRng(300 + count)
+      );
+      const mClean = resolveNight(
+        state,
+        { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: honest.id },
+        seededRng(400 + count)
+      );
+      const gRep = mGuilty.privateReports.find((r) => r.recipientId === state.humanPlayerId)!;
+      const cRep = mClean.privateReports.find((r) => r.recipientId === state.humanPlayerId)!;
+      expect(gRep.body).toContain('KORUPTOR !');
+      expect(cRep.body).toContain('BERSIH ✓');
+
+      // HRD sidak also strict two-outcome
+      const hrd = mGuilty.players.find((p) => p.roleId === 'hrd_kepatuhan')!;
+      const sidaked = applyHrdSidak({ ...mGuilty, phase: 'DAY' }, koruptor.id, hrd.id);
+      const sidakItem = sidaked.stream.find((s) => s.kind === 'SIDAK_REVEAL')!;
+      expect(sidakItem.body).toContain('KORUPTOR !');
     }
-    const dayMsgs = generateBotDayMessages({ ...morning, phase: 'DAY' }, seededRng(23));
-    for (const m of dayMsgs) {
-      expect(m.body.toLowerCase()).not.toContain('fitnah');
-    }
+  });
+
+  it('Karyawan completes night cleanly in solo and multiplayer without stalling, and bot chat works', () => {
+    const solo = initMatch({
+      humanRoleId: 'karyawan',
+      expansionEnabled: true,
+      playerCount: 10,
+      rng: seededRng(501),
+    });
+    const human = solo.players.find((p) => p.id === solo.humanPlayerId)!;
+    expect(isValidNightAction(solo, human, { actorId: human.id, roleId: 'karyawan' })).toBe(true);
+    const soloMorning = resolveNight(solo, { actorId: human.id, roleId: 'karyawan' }, seededRng(502));
+    expect(soloMorning.phase).toBe('MORNING');
+    expect(
+      soloMorning.privateReports.find((r) => r.recipientId === human.id)?.title
+    ).toBe('Karyawan');
+
+    const mp = initMultiplayerMatch({
+      roomCode: 'KAR01',
+      participants: [
+        { id: 'p1', name: 'Host' },
+        { id: 'p2', name: 'Guest' },
+      ],
+      localPeerId: 'p1',
+      expansionEnabled: true,
+      playerCount: 10,
+      rng: seededRng(503),
+    });
+    // Force p2 to karyawan
+    const mpWithKar: GameState = {
+      ...mp,
+      players: mp.players.map((p) => {
+        if (p.peerId === 'p2') return { ...p, roleId: 'karyawan' };
+        if (p.roleId === 'karyawan' && p.peerId !== 'p2') {
+          return { ...p, roleId: mp.players.find((x) => x.peerId === 'p2')!.roleId };
+        }
+        return p;
+      }),
+    };
+    const karPlayer = mpWithKar.players.find((p) => p.peerId === 'p2')!;
+    const mpMorning = resolveNightMulti(
+      mpWithKar,
+      { [karPlayer.id]: { actorId: karPlayer.id, roleId: 'karyawan' } },
+      seededRng(504)
+    );
+    expect(mpMorning.phase).toBe('MORNING');
+
+    // Karyawan bot generates clean Indonesian day chat
+    const botKarState: GameState = {
+      ...soloMorning,
+      phase: 'DAY',
+      players: soloMorning.players.map((p) => ({
+        ...p,
+        isHuman: p.id !== human.id ? p.isHuman : false,
+        isAlive: p.id === human.id,
+      })),
+    };
+    const msgs = generateBotDayMessages(botKarState, seededRng(505));
+    expect(msgs.length).toBe(1);
+    expect(msgs[0].body.length).toBeGreaterThan(10);
+  });
+
+  it('isValidHostSnapshot discards old saved matches containing removed roles without crashing', () => {
+    const valid = initMultiplayerMatch({
+      roomCode: 'OK01',
+      participants: [{ id: 'p1', name: 'Host' }, { id: 'p2', name: 'G1' }],
+      localPeerId: 'p1',
+      rng: seededRng(601),
+    });
+    expect(
+      isValidHostSnapshot({
+        roomCode: 'OK01',
+        hostName: 'Host',
+        canonical: valid,
+        pendingNight: {},
+        pendingVotes: {},
+        savedAt: Date.now(),
+      })
+    ).toBe(true);
+
+    const stale = {
+      roomCode: 'OLD01',
+      hostName: 'Host',
+      canonical: {
+        ...valid,
+        players: valid.players.map((p, idx) =>
+          idx === 1 ? { ...p, roleId: 'pemalsu_ttd' } : p
+        ),
+      },
+      pendingNight: {},
+      pendingVotes: {},
+      savedAt: Date.now(),
+    };
+    expect(isValidHostSnapshot(stale)).toBe(false);
   });
 
   it('H4: Pemeriksa Pajak must be alive to win solo', () => {
@@ -374,49 +497,6 @@ describe('Audit Regression Suite (C1-C5, H1-H11, M1-M12)', () => {
     expect(vr.body).toContain('Sebelum keluar, dia menyeret');
   });
 
-  it('M3: Framing caveat stays on reports made while Tukang Fitnah was alive, removed on checks after he is fired', () => {
-    const state = initMatch({
-      humanRoleId: 'auditor_internal',
-      expansionEnabled: true,
-      playerCount: 10,
-      rng: seededRng(61),
-    });
-    const bos = state.players.find((p) => p.roleId === 'dalang_fraud')!;
-    const framer = state.players.find((p) => p.roleId === 'pemalsu_ttd')!;
-
-    // Night 1: Tukang Fitnah alive -> caveat present
-    const m1 = resolveNight(
-      state,
-      { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: bos.id },
-      seededRng(62)
-    );
-    const rep1 = m1.privateReports.find((r) => r.day === 1 && r.recipientId === state.humanPlayerId)!;
-    expect(rep1.body).toContain('kena fitnah');
-
-    // Fire Tukang Fitnah, advance to Night 2 -> caveat gone on Night 2, kept on Night 1!
-    const night2State: GameState = {
-      ...m1,
-      phase: 'NIGHT',
-      day: 2,
-      players: m1.players.map((p) => (p.id === framer.id ? { ...p, isAlive: false, firedOnDay: 1 } : p)),
-    };
-    const m2 = resolveNight(
-      night2State,
-      { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: bos.id },
-      seededRng(63)
-    );
-    const oldRep1 = m2.privateReports.find((r) => r.day === 1 && r.recipientId === state.humanPlayerId)!;
-    const newRep2 = m2.privateReports.find((r) => r.day === 2 && r.recipientId === state.humanPlayerId)!;
-    expect(oldRep1.body).toContain('kena fitnah');
-    expect(newRep2.body).toContain('KORUPTOR !');
-    expect(newRep2.body).not.toContain('fitnah');
-
-    // Day 2 HRD Sidak also has no fitnah caveat
-    const hrd = m2.players.find((p) => p.roleId === 'hrd_kepatuhan')!;
-    const sidaked = applyHrdSidak({ ...m2, phase: 'DAY' }, bos.id, hrd.id);
-    const sidakItem = sidaked.stream.find((s) => s.kind === 'SIDAK_REVEAL')!;
-    expect(sidakItem.body).not.toContain('fitnah');
-  });
 
   it('M4: Log export labels only local player as (KAMU) and other humans as (PEMAIN)', () => {
     const state = initMultiplayerMatch({

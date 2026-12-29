@@ -1,6 +1,6 @@
 import { BOT_PROFILES } from '../data/botNames';
 import { EMERGENCY_SKIM_SCHEME, FRAUD_SCHEMES } from '../data/fraudSchemes';
-import { getActiveRoleIds, getRoleSummary, ROLES } from '../data/roles';
+import { getActiveRoleIds, ROLES } from '../data/roles';
 import {
   AuditOpinion,
   FraudScheme,
@@ -123,7 +123,7 @@ export function isValidNightAction(
     return false;
   }
 
-  // H6: Orang Dalam cannot mark any Koruptor teammate
+  // Orang Dalam cannot mark any Koruptor teammate
   if (
     actor.roleId === 'orang_dalam' &&
     target.roleId !== 'hidden' &&
@@ -291,7 +291,6 @@ function buildInitialState(args: {
   roomCode?: string;
 }): GameState {
   const { players, humanPlayerId, ruleMode, expansionEnabled, playerCount, isMultiplayer, roomCode } = args;
-  const hasFramerInMatch = players.some((p) => p.roleId === 'pemalsu_ttd');
 
   const botSuspicion: Record<string, Record<string, number>> = {};
   for (const b of players.filter((p) => !p.isHuman)) {
@@ -337,7 +336,7 @@ function buildInitialState(args: {
       recipientId: hp.id,
       isPrivate: true,
       title: `PERANMU: ${roleDef.name.toUpperCase()} (${teamLabel})`,
-      body: `${roleDef.abilityName} — ${getRoleSummary(roleDef.id, hasFramerInMatch)}`,
+      body: `${roleDef.abilityName} — ${roleDef.summary}`,
       timestamp: nowTime(),
     });
 
@@ -410,7 +409,7 @@ export function checkWinCondition(
   state: GameState,
   justEliminated?: Player | null
 ): WinnerInfo | null {
-  // H7: Konsultan Licik wins ONLY when voted out directly (justEliminated), NOT when dragged by Orang Dalam.
+  // Konsultan Licik wins ONLY when voted out directly (justEliminated), NOT when dragged by Orang Dalam.
   if (justEliminated && justEliminated.roleId === 'konsultan_eksternal') {
     return {
       faction: 'SOLO_KONSULTAN',
@@ -422,7 +421,6 @@ export function checkWinCondition(
 
   const alivePlayers = state.players.filter((p) => p.isAlive);
   const aliveBlack = alivePlayers.filter((p) => roleOf(p).faction === 'HITAM');
-  // H5: Living neutrals count as non-koruptor for parity!
   const aliveNonBlack = alivePlayers.filter((p) => roleOf(p).faction !== 'HITAM');
 
   let baseWinner: WinnerInfo | null = null;
@@ -485,7 +483,7 @@ export function checkWinCondition(
 
   if (!baseWinner) return null;
 
-  // H4: Pemeriksa Pajak must be ALIVE to win solo!
+  // Pemeriksa Pajak must be ALIVE to win solo!
   const independentTax = state.players.find(
     (p) => p.roleId === 'petugas_pajak_independen' && p.isAlive
   );
@@ -531,7 +529,7 @@ export function resolveNightMulti(
     if (player.isHuman) {
       const rawSub = humanSubmissionsByPlayerId[player.id];
       if (!rawSub) {
-        // C4: Missing human night actions are skipped (no bot fallback!)
+        // Missing human night actions are skipped (no bot fallback!)
         continue;
       }
       const normalized: NightActionSubmission = {
@@ -540,7 +538,6 @@ export function resolveNightMulti(
         targetId: rawSub.targetId,
         fraudSchemeId: rawSub.fraudSchemeId,
       };
-      // C3 + H6: Engine rejects illegal targets
       if (isValidNightAction(state, player, normalized)) {
         actions.push(normalized);
       }
@@ -581,20 +578,11 @@ export function resolveNightMulti(
     dalangAlive && dalangPlayer && protectedTargetId === dalangPlayer.id
   );
 
-  // 3. Tukang Fitnah (Fitnah) — M3: only active if Tukang Fitnah is ALIVE tonight
-  const framerAliveTonight = state.players.some((p) => p.roleId === 'pemalsu_ttd' && p.isAlive);
-  const pemalsuAction = framerAliveTonight
-    ? actions.find((a) => a.roleId === 'pemalsu_ttd')
-    : undefined;
-  const rawFramedTargetId = pemalsuAction?.targetId ?? null;
-  const framingBlocked = Boolean(rawFramedTargetId && rawFramedTargetId === protectedTargetId);
-  const effectiveFramedTargetId = framingBlocked ? null : rawFramedTargetId;
-
-  // 4. Pemeriksa Pajak (Tunjuk Bos)
+  // 3. Pemeriksa Pajak (Tunjuk Bos)
   const taxIndepAction = actions.find((a) => a.roleId === 'petugas_pajak_independen');
   const updatedTaxGuess = taxIndepAction?.targetId ?? state.independentTaxGuessId;
 
-  // 5. Orang Dalam marks 1 alive non-Koruptor player (H6). Target persists until re-picked or dies.
+  // 4. Orang Dalam marks 1 alive non-Koruptor player. Target persists until re-picked or dies.
   const orangDalam = state.players.find((p) => p.roleId === 'orang_dalam' && p.isAlive);
   const orangDalamAction = actions.find((a) => a.roleId === 'orang_dalam');
   let nextOrangDalamTargetId = state.orangDalamTargetId ?? null;
@@ -608,7 +596,7 @@ export function resolveNightMulti(
     if (marked) nextOrangDalamTargetId = marked.id;
   }
 
-  // 6. Cash deduction (halved if Kasir locked Bos Koruptor!)
+  // 5. Cash deduction (halved if Kasir locked Bos Koruptor!)
   const actualLoss = dualControlHalved ? Math.round(scheme.cashLoss / 2) : scheme.cashLoss;
   const newCash = Math.max(0, state.cash - actualLoss);
 
@@ -616,19 +604,9 @@ export function resolveNightMulti(
     ...p,
     votesReceived: 0,
     isProtectedTonight: p.id === protectedTargetId,
-    isFramedTonight: p.id === effectiveFramedTargetId,
   }));
 
   const findPlayer = (id?: string | null) => updatedPlayers.find((p) => p.id === id);
-  const framedVictim = findPlayer(effectiveFramedTargetId);
-
-  const cutoffNotes: string[] = [];
-  if (dualControlHalved) {
-    cutoffNotes.push('Kasir berhasil menahan setengah uang yang mau digelapkan semalam!');
-  }
-  if (framingBlocked) {
-    cutoffNotes.push('Kasir berhasil menggagalkan fitnah semalam!');
-  }
 
   let simpleSummary = `Kas berkurang Rp ${actualLoss} Jt semalam.`;
   if (dualControlHalved) {
@@ -636,39 +614,22 @@ export function resolveNightMulti(
   } else if (isEmergencySkim) {
     simpleSummary = `Sisa koruptor cuma ambil Rp ${actualLoss} Jt semalam.`;
   }
-  if (framingBlocked) {
-    simpleSummary += ' Fitnah semalam gagal!';
-  }
 
   const memo: MorningMemo = {
     day: state.day,
     scheme,
     actualLoss,
-    wasBlockedByCutoff: framingBlocked,
     dualControlHalved,
     isEmergencySkim,
-    framedLeadPlayerId: framedVictim?.id ?? null,
-    framedLeadPlayerName: framedVictim?.name ?? null,
-    framedLeadPlayerSeat: framedVictim?.seat ?? null,
-    cutoffSavedNote: cutoffNotes.length > 0 ? cutoffNotes.join(' ') : undefined,
     divisionChain: scheme.divisionChain,
     simpleSummary,
   };
 
-  // 7. Generate Private Reports & update Bot Suspicion
+  // 6. Generate Private Reports & update Bot Suspicion (strict 2 outcomes everywhere)
   const newReports: PrivateReport[] = [];
   const nextSuspicion: Record<string, Record<string, number>> = {};
   for (const [botId, map] of Object.entries(state.botSuspicion)) {
     nextSuspicion[botId] = { ...map };
-  }
-
-  if (framedVictim) {
-    for (const bot of updatedPlayers.filter((p) => !p.isHuman && p.isAlive)) {
-      if (roleOf(bot).faction === 'PUTIH' && bot.id !== framedVictim.id && nextSuspicion[bot.id]) {
-        nextSuspicion[bot.id][framedVictim.id] =
-          (nextSuspicion[bot.id][framedVictim.id] ?? 0) + 1.3;
-      }
-    }
   }
 
   for (const act of actions) {
@@ -682,7 +643,7 @@ export function resolveNightMulti(
 
     if (act.roleId === 'auditor_internal' && target) {
       const tRole = roleOf(target);
-      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
+      const isGuilty = tRole.faction === 'HITAM';
       const inChain = tRole.divisionTag ? scheme.divisionChain.includes(tRole.divisionTag) : false;
       const chainSuffix = isPro
         ? inChain
@@ -690,10 +651,8 @@ export function resolveNightMulti(
           : ' • Di luar Rantai 3 Divisi'
         : '';
 
-      const rawBody = appearsGuilty
-        ? framerAliveTonight
-          ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)${chainSuffix}`
-          : `${tLabel}: KORUPTOR !${chainSuffix}`
+      const rawBody = isGuilty
+        ? `${tLabel}: KORUPTOR !${chainSuffix}`
         : `${tLabel}: BERSIH ✓${chainSuffix}`;
 
       report = {
@@ -701,74 +660,55 @@ export function resolveNightMulti(
         recipientId: actor.id,
         title: 'Audit Transaksi',
         body: rawBody,
-        isSuspiciousResult: appearsGuilty,
+        isSuspiciousResult: isGuilty,
         targetId: target.id,
         targetName: target.name,
       };
     } else if (act.roleId === 'staff_pajak' && target) {
-      const tRole = roleOf(target);
-      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
-      const rawBody = appearsGuilty
-        ? framerAliveTonight
-          ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)`
-          : `${tLabel}: KORUPTOR !`
-        : `${tLabel}: BERSIH ✓`;
-
+      const isGuilty = roleOf(target).faction === 'HITAM';
       report = {
         day: state.day,
         recipientId: actor.id,
         title: 'Cek Faktur Pajak',
-        body: rawBody,
-        isSuspiciousResult: appearsGuilty,
+        body: isGuilty ? `${tLabel}: KORUPTOR !` : `${tLabel}: BERSIH ✓`,
+        isSuspiciousResult: isGuilty,
         targetId: target.id,
         targetName: target.name,
       };
     } else if (act.roleId === 'kepala_gudang' && target) {
-      const tRole = roleOf(target);
-      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
-      const rawBody = appearsGuilty
-        ? framerAliveTonight
-          ? `${tLabel}: MENCURIGAKAN ! (koruptor / kena fitnah)`
-          : `${tLabel}: KORUPTOR !`
-        : `${tLabel}: SURAT JALAN COCOK ✓`;
-
+      const isGuilty = roleOf(target).faction === 'HITAM';
       report = {
         day: state.day,
         recipientId: actor.id,
         title: 'Cek Surat Jalan',
-        body: rawBody,
-        isSuspiciousResult: appearsGuilty,
+        body: isGuilty ? `${tLabel}: KORUPTOR !` : `${tLabel}: SURAT JALAN COCOK ✓`,
+        isSuspiciousResult: isGuilty,
         targetId: target.id,
         targetName: target.name,
       };
     } else if (act.roleId === 'hrd_kepatuhan' && target) {
-      const tRole = roleOf(target);
-      const appearsGuilty = tRole.faction === 'HITAM' || target.id === effectiveFramedTargetId;
-      const rawBody = appearsGuilty
-        ? framerAliveTonight
-          ? `${tLabel}: AKTIF MALAM ! (koruptor / kena fitnah)`
-          : `${tLabel}: AKTIF MALAM (KORUPTOR) !`
-        : `${tLabel}: OFFLINE (AMAN) ✓`;
-
+      const isGuilty = roleOf(target).faction === 'HITAM';
       report = {
         day: state.day,
         recipientId: actor.id,
         title: 'Cek Absen',
-        body: rawBody,
-        isSuspiciousResult: appearsGuilty,
+        body: isGuilty ? `${tLabel}: AKTIF MALAM (KORUPTOR) !` : `${tLabel}: OFFLINE (AMAN) ✓`,
+        isSuspiciousResult: isGuilty,
         targetId: target.id,
         targetName: target.name,
       };
+    } else if (act.roleId === 'karyawan') {
+      report = {
+        day: state.day,
+        recipientId: actor.id,
+        title: 'Karyawan',
+        body: 'Tidak ada aksi malam. Ikuti diskusi siang dan bantu cari koruptor.',
+      };
     } else if (act.roleId === 'kasir_utama') {
       const isSelfGuard = target?.id === actor.id;
-      let guardStatus = `${isSelfGuard ? 'Otorisasi transaksimu sendiri' : `Otorisasi transaksi ${tLabel || 'kas kantor'}`} dikunci: aman ✓`;
-      if (dualControlHalved) {
-        guardStatus = `${tLabel}: BOS KORUPTOR! Otorisasi transaksinya dikunci & separuh pencairan kas ditahan!`;
-      } else if (framingBlocked) {
-        guardStatus = isSelfGuard
-          ? 'Otorisasi transaksimu sendiri dikunci ✓ Fitnah ke dirimu gagal!'
-          : `Otorisasi transaksi ${tLabel} dikunci ✓ Fitnah ke dia gagal!`;
-      }
+      const guardStatus = dualControlHalved
+        ? `${tLabel}: BOS KORUPTOR! Otorisasi transaksinya dikunci & separuh pencairan kas ditahan!`
+        : `${isSelfGuard ? 'Otorisasi transaksimu sendiri' : `Otorisasi transaksi ${tLabel || 'kas kantor'}`} dikunci: aman ✓`;
       const proBankNote = isPro ? ` • Info rekening: ${scheme.bankAccountDetail} (-Rp ${actualLoss} Jt)` : '';
       report = {
         day: state.day,
@@ -781,38 +721,16 @@ export function resolveNightMulti(
         targetName: target?.name,
       };
 
-      if (!actor.isHuman && target && nextSuspicion[actor.id]) {
-        if (dualControlHalved) {
-          nextSuspicion[actor.id][target.id] = (nextSuspicion[actor.id][target.id] ?? 0) + 5.0;
-        } else if (framingBlocked) {
-          nextSuspicion[actor.id][target.id] = (nextSuspicion[actor.id][target.id] ?? 0) - 3.0;
-        }
+      if (!actor.isHuman && target && nextSuspicion[actor.id] && dualControlHalved) {
+        nextSuspicion[actor.id][target.id] = (nextSuspicion[actor.id][target.id] ?? 0) + 5.0;
       }
     } else if (act.roleId === 'dalang_fraud') {
-      const framedPlayer = findPlayer(rawFramedTargetId);
       const halvingNote = dualControlHalved ? ' (ditahan 50% oleh Kasir)' : '';
-      const frameNote =
-        framerAliveTonight && framedPlayer
-          ? framingBlocked
-            ? ` • Fitnah #${framedPlayer.seat} gagal.`
-            : ` • Fitnah #${framedPlayer.seat} berhasil.`
-          : '';
       report = {
         day: state.day,
         recipientId: actor.id,
         title: 'Bobol Kas',
-        body: `Kas dibobol -Rp ${actualLoss} Jt${halvingNote}${frameNote}`,
-      };
-    } else if (act.roleId === 'pemalsu_ttd') {
-      report = {
-        day: state.day,
-        recipientId: actor.id,
-        title: 'Fitnah',
-        body: target
-          ? framingBlocked
-            ? `Fitnah ke ${tLabel} gagal (otorisasinya dikunci Kasir).`
-            : `Fitnah ke ${tLabel} berhasil!`
-          : 'Tidak ada target fitnah.',
+        body: `Kas dibobol -Rp ${actualLoss} Jt${halvingNote}`,
       };
     } else if (act.roleId === 'orang_dalam') {
       const marked = findPlayer(nextOrangDalamTargetId);
@@ -893,14 +811,6 @@ export function resolveNightMulti(
     }
   }
 
-  // H2/H3: No framing wording in logs when Tukang Fitnah is not active; never say "dijaga Kasir"
-  const fitnahLogPart =
-    framerAliveTonight && rawFramedTargetId
-      ? ` Fitnah ke ${cleanName(findPlayer(rawFramedTargetId)?.name ?? '-')} (${
-          framingBlocked ? 'gagal, otorisasi dikunci Kasir' : 'berhasil'
-        }).`
-      : '';
-
   const newLog: MatchLogEntry[] = [
     ...state.matchLog,
     {
@@ -908,7 +818,7 @@ export function resolveNightMulti(
       phase: 'MALAM',
       text: `${isPro ? scheme.name : 'Bobol Kas'} (-Rp ${actualLoss} Jt${
         dualControlHalved ? ', ditahan 50% oleh Kasir' : ''
-      }).${fitnahLogPart} Sisa Kas: Rp ${newCash} Jt.`,
+      }). Sisa Kas: Rp ${newCash} Jt.`,
     },
   ];
 
@@ -962,18 +872,10 @@ export function applyHrdSidak(
   if (!actor || !actor.isAlive || actor.roleId !== 'hrd_kepatuhan') return state;
   if (state.hrdSidakUsed || !target || target.id === actor.id || state.phase !== 'DAY') return state;
 
-  const appearsSuspicious =
-    roleOf(target).faction === 'HITAM' || Boolean(target.isFramedTonight);
+  const isGuilty = roleOf(target).faction === 'HITAM';
   const tName = cleanName(target.name);
-
-  // M3: Only show framing caveat if Tukang Fitnah was actually alive & acted on this day's night
-  const framerActedToday = Boolean(
-    state.nightActionsHistory[state.day]?.some((a) => a.roleId === 'pemalsu_ttd')
-  );
-  const revealText = appearsSuspicious
-    ? framerActedToday
-      ? `${tName} tercatat aktif tengah malam! (Bisa jadi koruptor atau kena fitnah).`
-      : `${tName} tercatat aktif tengah malam — KORUPTOR !`
+  const revealText = isGuilty
+    ? `${tName} tercatat aktif tengah malam — KORUPTOR !`
     : `${tName} aman — tidak aktif semalam.`;
 
   const nextSuspicion: Record<string, Record<string, number>> = {};
@@ -981,7 +883,7 @@ export function applyHrdSidak(
     nextSuspicion[botId] = { ...map };
     if (botId !== target.id) {
       nextSuspicion[botId][target.id] =
-        (nextSuspicion[botId][target.id] ?? 0) + (appearsSuspicious ? 3.2 : -2.5);
+        (nextSuspicion[botId][target.id] ?? 0) + (isGuilty ? 3.2 : -2.5);
     }
   }
 
@@ -998,7 +900,7 @@ export function applyHrdSidak(
         kind: 'SIDAK_REVEAL',
         title: `CEK ABSEN HRD (${cleanName(actor.name)})`,
         body: revealText,
-        isUrgent: appearsSuspicious,
+        isUrgent: isGuilty,
         timestamp: nowTime(),
       },
     ],
@@ -1008,7 +910,7 @@ export function applyHrdSidak(
         day: state.day,
         phase: 'SIANG',
         text: `HRD (${cleanName(actor.name)}) buka absen ${tName}: ${
-          appearsSuspicious ? 'AKTIF MALAM' : 'AMAN'
+          isGuilty ? 'AKTIF MALAM' : 'AMAN'
         }.`,
       },
     ],
@@ -1051,7 +953,6 @@ export function resolveVoteMulti(
     let vote: string | 'ABSTAIN';
     if (p.isHuman) {
       const rawVote = humanVotesByPlayerId[p.id] ?? 'ABSTAIN';
-      // C3: Engine rejects illegal votes (dead target, self-vote, unknown ID)
       vote = isValidVote(state, p, rawVote) ? rawVote : 'ABSTAIN';
     } else {
       const botVote = chooseBotVote(p, state, humanAccusedHint, rng);
@@ -1159,7 +1060,6 @@ export function resolveVoteMulti(
       ? ` Salah pecat: ${newWrongFires}/${state.maxWrongFires}.`
       : '';
     resultBody = `#${ep.seat} ${cleanName(ep.name)} resmi DIPECAT (${counts[ep.id]} suara). Peran: ${epRole.name} — ${factionLabel}.${penaltySuffix}`;
-    // M2: Append drag text instead of overwriting role/wrong-fire text
     if (draggedVictim) {
       const dv = draggedVictim as Player;
       resultBody += ` Sebelum keluar, dia menyeret #${dv.seat} ${cleanName(dv.name)} (${roleOf(dv).name}) ikut dipecat.`;

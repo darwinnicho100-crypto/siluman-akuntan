@@ -157,13 +157,14 @@ export const RoleEmblem: React.FC<{ roleId: RoleId; className?: string }> = ({
           <path d="M14 2.5V5.5M14 22.5V25.5M2.5 14H5.5M22.5 14H25.5" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
-    case 'pemalsu_ttd':
-      // Forged Rubber Stamp / Nib
+    case 'karyawan':
+      // Honest Office Employee Lanyard Badge
       return (
         <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
-          <path d="M11 6C11 4.5 17 4.5 17 6C17 9 15.5 11 16 14H12C12.5 11 11 9 11 6Z" fill="#7f1d1d" stroke="#fb7185" strokeWidth="1.8" />
-          <rect x="6" y="14" width="16" height="5" rx="1.5" fill="#991b1b" stroke="#f87171" strokeWidth="1.8" />
-          <path d="M5 22.5H23" stroke="#fca5a5" strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="6" y="7" width="16" height="17" rx="2.5" fill="#064e3b" stroke="#34d399" strokeWidth="2" />
+          <path d="M11 7V5C11 4.2 11.7 3.5 12.5 3.5H15.5C16.3 3.5 17 4.2 17 5V7" stroke="#6ee7b7" strokeWidth="1.8" />
+          <circle cx="14" cy="13.5" r="2.6" fill="#a7f3d0" />
+          <path d="M10 20.5C10.8 18 17.2 18 18 20.5" stroke="#6ee7b7" strokeWidth="1.9" strokeLinecap="round" />
         </svg>
       );
     case 'konsultan_eksternal':

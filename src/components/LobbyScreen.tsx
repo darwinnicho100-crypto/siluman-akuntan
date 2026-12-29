@@ -14,7 +14,7 @@ import {
   WifiOff,
   Wrench,
 } from 'lucide-react';
-import { getActiveRoleIds, getRoleSummary, ROLES } from '../data/roles';
+import { getActiveRoleIds, ROLES } from '../data/roles';
 import {
   generateRoomCode,
   getInviteLink,
@@ -464,7 +464,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         {lockedRole.abilityName}
                       </div>
                       <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
-                        {getRoleSummary(lockedRole.id, activeRoleIds.includes('pemalsu_ttd'))}
+                        {lockedRole.summary}
                       </p>
                     </div>
                     <FactionEmblem faction={lockedRole.faction} className="w-5 h-5 shrink-0" />

@@ -122,7 +122,6 @@ export function sanitizeStateForRecipient(
       selectedFraudSchemeId: null,
       players: canonical.players.map((p) => ({
         ...p,
-        isFramedTonight: undefined,
         isProtectedTonight: undefined,
       })),
       privateReports: canonical.privateReports.filter((r) => r.recipientId === me.id),
@@ -148,7 +147,6 @@ export function sanitizeStateForRecipient(
     return {
       ...p,
       roleId: canSeeRole ? p.roleId : ('hidden' as const),
-      isFramedTonight: undefined,
       isProtectedTonight: undefined,
     };
   });

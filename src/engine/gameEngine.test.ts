@@ -85,68 +85,6 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     expect(kasirReport?.body).toContain('separuh pencairan kas ditahan');
   });
 
-  it('blocks Stempel Palsu (and leaves no false Memo lead) when Kasir Dual Control protects the framed victim', () => {
-    const state = initMatch({
-      humanName: 'Darwin',
-      humanRoleId: 'kasir_utama',
-      expansionEnabled: true,
-      playerCount: 10,
-      rng: fixedRng,
-    });
-    const pemalsu = state.players.find((p) => p.roleId === 'pemalsu_ttd')!;
-    const whiteOthers = state.players.filter(
-      (p) => p.isAlive && p.id !== pemalsu.id && ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH'
-    );
-    const expectedFramedTarget = whiteOthers[Math.floor(fixedRng() * whiteOthers.length)];
-
-    const morning = resolveNight(
-      state,
-      {
-        actorId: state.humanPlayerId,
-        roleId: 'kasir_utama',
-        targetId: expectedFramedTarget.id,
-      },
-      fixedRng
-    );
-
-    expect(morning.currentMemo?.wasBlockedByCutoff).toBe(true);
-    expect(morning.currentMemo?.framedLeadPlayerName).toBeNull();
-    const targetAfter = morning.players.find((p) => p.id === expectedFramedTarget.id)!;
-    expect(targetAfter.isFramedTonight).toBe(false);
-  });
-
-  it('shows visible Stempel Palsu forensic lead in Morning Memo when not blocked by Dual Control', () => {
-    const state = initMatch({
-      humanName: 'Darwin',
-      humanRoleId: 'pemalsu_ttd',
-      expansionEnabled: true,
-      playerCount: 10,
-      rng: fixedRng,
-    });
-    const target = state.players.find((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH' && p.roleId !== 'kasir_utama')!;
-    const kasir = state.players.find((p) => p.roleId === 'kasir_utama')!;
-
-    // Make Kasir protect self so target is NOT protected
-    const morning = resolveNightMulti(
-      state,
-      {
-        [state.humanPlayerId]: {
-          actorId: state.humanPlayerId,
-          roleId: 'pemalsu_ttd',
-          targetId: target.id,
-        },
-        [kasir.id]: {
-          actorId: kasir.id,
-          roleId: 'kasir_utama',
-          targetId: kasir.id,
-        },
-      },
-      fixedRng
-    );
-
-    expect(morning.currentMemo?.framedLeadPlayerName).toBe(target.name);
-    expect(morning.players.find((p) => p.id === target.id)?.isFramedTonight).toBe(true);
-  });
 
   it('reduces Syndicate cash loss to Rp 100 Jt Emergency Skim when Bos Koruptor is already fired', () => {
     const state = initMatch({
@@ -476,7 +414,7 @@ describe('Kasir self-protection wording', () => {
     const kasir = s.players.find((p) => p.roleId === 'kasir_utama')!;
     const st = { ...s, phase: 'DAY' as const,
       players: s.players.map((p) => ({ ...p, isAlive: p.id === kasir.id || p.isHuman })),
-      currentMemo: { day: 1, scheme: { id: 'karyawan_hantu', name: 'x', englishName: 'x', cashLoss: 250, expensePost: 'x', bankAccountDetail: 'x', divisionChain: ['HRD','Kasir','Auditor'], headline: 'x', evidenceSnippet: 'x' }, actualLoss: 250, wasBlockedByCutoff: true, divisionChain: ['HRD','Kasir','Auditor'] } as any,
+      currentMemo: { day: 1, scheme: { id: 'karyawan_hantu', name: 'x', englishName: 'x', cashLoss: 250, expensePost: 'x', bankAccountDetail: 'x', divisionChain: ['HRD','Kasir','Auditor'], headline: 'x', evidenceSnippet: 'x' }, actualLoss: 250, divisionChain: ['HRD','Kasir','Auditor'] } as any,
       privateReports: [{ day: 1, recipientId: kasir.id, title: 'x', body: 'x', targetId: kasir.id, targetName: kasir.name }] };
     const msgs = generateBotDayMessages(st as any, () => 0.1);
     const m = msgs.find((x) => x.senderId === kasir.id)!;
@@ -546,20 +484,16 @@ describe('Wolvesville UX — Siap Vote (>50% Majority) & Concise 1-Line Reports'
 });
 
 describe('Orang Dalam, roster, strict checks, mentions', () => {
-  it('7-player roster has orang_dalam and no pemalsu_ttd; 10-player includes pemalsu_ttd', () => {
-    const seven = getActiveRoleIds(false, 7);
-    expect(seven).toContain('orang_dalam');
-    expect(seven).not.toContain('pemalsu_ttd');
-    expect(seven).toHaveLength(7);
-
-    const ten = getActiveRoleIds(true, 10);
-    expect(ten).toContain('pemalsu_ttd');
-    expect(ten).toContain('orang_dalam');
-
-    const match = initMatch({ humanRoleId: 'auditor_internal', rng: () => 0.2 });
-    const ids = match.players.map((p) => p.roleId);
-    expect(ids).toContain('orang_dalam');
-    expect(ids).not.toContain('pemalsu_ttd');
+  it('rosters at 7-10 players always have exactly 2 koruptor and include karyawan in 9-10p', () => {
+    for (const count of [7, 8, 9, 10]) {
+      const ids = getActiveRoleIds(count > 7, count);
+      expect(ids).toHaveLength(count);
+      const koruptors = ids.filter((id) => ROLES[id].faction === 'HITAM');
+      expect(koruptors).toEqual(['dalang_fraud', 'orang_dalam']);
+    }
+    expect(getActiveRoleIds(true, 8)).toContain('konsultan_eksternal');
+    expect(getActiveRoleIds(true, 9)).toContain('karyawan');
+    expect(getActiveRoleIds(true, 10)).toContain('petugas_pajak_independen');
   });
 
   it('orang_dalam marks a target and drags them out when fired, without incrementing wrongFires', () => {
@@ -588,7 +522,7 @@ describe('Orang Dalam, roster, strict checks, mentions', () => {
     expect(result?.body).toContain('menyeret');
   });
 
-  it('7-player check reports are strict KORUPTOR / BERSIH with no fitnah wording', () => {
+  it('check reports are strict two-outcome KORUPTOR / BERSIH', () => {
     const state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'basic', rng: () => 0.3 });
     const black = state.players.find((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'HITAM')!;
     const white = state.players.find((p) => p.id !== state.humanPlayerId && ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH')!;
@@ -605,9 +539,7 @@ describe('Orang Dalam, roster, strict checks, mentions', () => {
     const g = guilty.privateReports.find((r) => r.recipientId === state.humanPlayerId)!;
     const c = clean.privateReports.find((r) => r.recipientId === state.humanPlayerId)!;
     expect(g.body).toContain('KORUPTOR !');
-    expect(g.body.toLowerCase()).not.toContain('fitnah');
     expect(c.body).toContain('BERSIH ✓');
-    expect(guilty.currentMemo?.framedLeadPlayerId ?? null).toBeNull();
   });
 
   it('mention helper matches #1 but not #10', () => {

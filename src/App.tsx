@@ -13,7 +13,7 @@ import { RoleCodexSidebar } from './components/RoleCodexSidebar';
 import { RouletteWheel } from './components/RouletteWheel';
 import { StreamPanel } from './components/StreamPanel';
 import { TopHudBar } from './components/TopHudBar';
-import { getActiveRoleIds, getRoleSummary, ROLES } from './data/roles';
+import { getActiveRoleIds, ROLES } from './data/roles';
 import { chooseBotHrdSidakTarget, generateBotDayMessages } from './engine/botAI';
 import {
   applyHrdSidak,
@@ -76,18 +76,43 @@ function saveHostSnapshot(snap: HostSnapshot | null) {
   }
 }
 
+export function isValidHostSnapshot(snap: unknown): snap is HostSnapshot {
+  if (!snap || typeof snap !== 'object') return false;
+  const parsed = snap as Partial<HostSnapshot>;
+  if (!parsed.roomCode || !parsed.canonical || parsed.canonical.phase === 'GAME_OVER') {
+    return false;
+  }
+  const players = parsed.canonical.players;
+  if (!Array.isArray(players) || players.length === 0) return false;
+  for (const p of players) {
+    if (!p || typeof p.roleId !== 'string') return false;
+    if (p.roleId !== 'hidden' && !(p.roleId in ROLES)) {
+      return false;
+    }
+  }
+  if (parsed.pendingNight && typeof parsed.pendingNight === 'object') {
+    for (const sub of Object.values(parsed.pendingNight)) {
+      if (sub && typeof sub.roleId === 'string' && !(sub.roleId in ROLES)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 function loadHostSnapshot(): HostSnapshot | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.sessionStorage.getItem(HOST_SNAPSHOT_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as HostSnapshot;
-    if (!parsed?.roomCode || !parsed?.canonical || parsed.canonical.phase === 'GAME_OVER') {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidHostSnapshot(parsed)) {
       window.sessionStorage.removeItem(HOST_SNAPSHOT_KEY);
       return null;
     }
     return parsed;
   } catch {
+    window.sessionStorage.removeItem(HOST_SNAPSHOT_KEY);
     return null;
   }
 }
@@ -1251,9 +1276,6 @@ export function App() {
         .filter((p): p is typeof p & { roleId: RoleId } => !p.isAlive && p.roleId !== 'hidden')
         .map((p) => p.roleId)
     : [];
-  const hasFramerInMatch = gameState
-    ? getActiveRoleIds(gameState.expansionEnabled, gameState.playerCount).includes('pemalsu_ttd')
-    : false;
   const syndicatePartners =
     gameState && localPlayer && localRoleId && ROLES[localRoleId].faction === 'HITAM'
       ? gameState.players.filter(
@@ -1314,7 +1336,7 @@ export function App() {
                     {ROLES[mpRouletteLockedRole].abilityName}
                   </div>
                   <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
-                    {getRoleSummary(mpRouletteLockedRole, hasFramerInMatch)}
+                    {ROLES[mpRouletteLockedRole].summary}
                   </p>
                 </div>
               </div>
@@ -1439,7 +1461,6 @@ export function App() {
             <RoleRevealOverlay
               roleId={localRoleId}
               partners={syndicatePartners}
-              hasFramerInMatch={hasFramerInMatch}
               onStart={() => setShowRoleReveal(false)}
             />
           )}

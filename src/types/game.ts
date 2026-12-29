@@ -4,7 +4,7 @@ export type RuleMode = 'basic' | 'pro';
 
 export type SuspectTag = 'none' | 'safe' | 'sus' | 'evil';
 
-export type DivisionName = 'Audit' | 'Kasir' | 'Pajak' | 'Gudang' | 'HRD' | 'Sindikat' | 'Eksternal';
+export type DivisionName = 'Audit' | 'Kasir' | 'Pajak' | 'Gudang' | 'HRD' | 'Umum' | 'Sindikat' | 'Eksternal';
 
 export type RoleId =
   | 'auditor_internal'
@@ -14,7 +14,7 @@ export type RoleId =
   | 'hrd_kepatuhan'
   | 'dalang_fraud'
   | 'orang_dalam'
-  | 'pemalsu_ttd'
+  | 'karyawan'
   | 'konsultan_eksternal'
   | 'petugas_pajak_independen';
 
@@ -73,7 +73,6 @@ export interface Player {
   isAlive: boolean;
   firedOnDay: number | null;
   votesReceived: number;
-  isFramedTonight?: boolean;
   isProtectedTonight?: boolean;
 }
 
@@ -88,13 +87,8 @@ export interface MorningMemo {
   day: number;
   scheme: FraudScheme;
   actualLoss: number;
-  wasBlockedByCutoff: boolean;
   dualControlHalved?: boolean;
   isEmergencySkim?: boolean;
-  framedLeadPlayerId?: string | null;
-  framedLeadPlayerName?: string | null;
-  framedLeadPlayerSeat?: number | null;
-  cutoffSavedNote?: string;
   divisionChain: [string, string, string];
   simpleSummary?: string;
 }

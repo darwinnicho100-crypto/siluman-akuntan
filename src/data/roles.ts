@@ -69,6 +69,20 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     needsNightTarget: true,
     hasDaySidak: true,
   },
+  karyawan: {
+    id: 'karyawan',
+    name: 'Karyawan',
+    shortName: 'Karyawan',
+    faction: 'PUTIH',
+    division: 'Umum',
+    divisionTag: null,
+    abilityName: 'Diskusi & Vote',
+    nightPrompt: 'Kamu tidak punya aksi malam. Tekan tombol di bawah untuk lanjut ke pagi.',
+    summary: 'Tidak punya skill malam. Bantu cari koruptor lewat diskusi dan voting.',
+    details: 'Tidak punya skill malam. Bantu cari koruptor lewat diskusi dan voting.',
+    isExpansion: true,
+    needsNightTarget: false,
+  },
   dalang_fraud: {
     id: 'dalang_fraud',
     name: 'Bos Koruptor',
@@ -94,20 +108,6 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     nightPrompt: 'Pilih 1 pegawai non-koruptor jadi tumbal. Jika kamu dipecat, dia ikut terseret.',
     summary: 'Jadikan 1 pegawai non-koruptor tumbal tiap malam. Jika kamu dipecat, dia ikut terseret dipecat.',
     details: 'Jadikan 1 pegawai non-koruptor tumbal tiap malam. Jika kamu dipecat, dia ikut terseret dipecat.',
-    needsNightTarget: true,
-  },
-  pemalsu_ttd: {
-    id: 'pemalsu_ttd',
-    name: 'Tukang Fitnah',
-    shortName: 'Fitnah',
-    faction: 'HITAM',
-    division: 'Sindikat',
-    divisionTag: null,
-    abilityName: 'Fitnah',
-    nightPrompt: 'Pilih 1 orang untuk difitnah malam ini.',
-    summary: 'Palsukan tanda tangan otorisasi 1 pegawai supaya terlihat bersalah saat dicek.',
-    details: 'Palsukan tanda tangan otorisasi 1 pegawai supaya terlihat bersalah saat dicek.',
-    isExpansion: true,
     needsNightTarget: true,
   },
   konsultan_eksternal: {
@@ -155,8 +155,8 @@ export const CORE_ROLE_IDS: RoleId[] = [
 ];
 
 export const EXPANSION_ROLE_IDS: RoleId[] = [
-  'pemalsu_ttd',
   'konsultan_eksternal',
+  'karyawan',
   'petugas_pajak_independen',
 ];
 
@@ -164,11 +164,4 @@ export function getActiveRoleIds(expansionEnabled: boolean, playerCount = 7): Ro
   if (!expansionEnabled) return [...CORE_ROLE_IDS];
   const extras = EXPANSION_ROLE_IDS.slice(0, Math.max(1, Math.min(3, playerCount - 7)));
   return [...CORE_ROLE_IDS, ...extras];
-}
-
-export function getRoleSummary(roleId: RoleId, hasFramerInMatch: boolean): string {
-  if (roleId === 'kasir_utama' && hasFramerInMatch) {
-    return 'Kunci otorisasi 1 pegawai tiap malam. Kalau dia Bos Koruptor, uang yang hilang cuma setengah. Kalau dia target fitnah, fitnahnya batal.';
-  }
-  return ROLES[roleId].summary;
 }

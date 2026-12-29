@@ -160,7 +160,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
                         {div}
                       </span>
                     ))}
-                    {(memo.wasBlockedByCutoff || memo.dualControlHalved) && (
+                    {memo.dualControlHalved && (
                       <span
                         className={`ml-auto inline-flex items-center gap-1 text-[10px] font-mono-ledger rounded px-2 py-0.5 border ${
                           isLight
@@ -169,29 +169,9 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
                         }`}
                       >
                         <ShieldCheck className="w-3 h-3" />
-                        {memo.dualControlHalved ? 'Kasir Tahan 50%' : 'Kasir Gagalkan Fitnah'}
+                        Kasir Tahan 50%
                       </span>
                     )}
-                  </div>
-                )}
-
-                {memo.framedLeadPlayerName && (
-                  <div
-                    className={`flex items-center gap-1.5 text-[11px] font-semibold rounded px-2 py-1 border ${
-                      isLight
-                        ? 'bg-amber-100/90 text-amber-950 border-amber-300'
-                        : 'text-amber-200 bg-amber-950/50 border-amber-700/60'
-                    }`}
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>
-                      Tanda tangan{' '}
-                      <strong>
-                        {memo.framedLeadPlayerSeat ? `#${memo.framedLeadPlayerSeat} ` : ''}
-                        {memo.framedLeadPlayerName.replace(' (Bot)', '')}
-                      </strong>{' '}
-                      terlihat aneh.
-                    </span>
                   </div>
                 )}
               </article>

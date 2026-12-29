@@ -118,7 +118,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
     }
   }
 
-  const renderCard = (p: Player, idx: number, colIdx: number, rowLen: number) => {
+  const renderCard = (p: Player, idx: number, colIdx: number, rowLen: number, isTopRow: boolean) => {
     const isMe = p.id === localPlayerId;
     const selectable = canSelectPlayer(p);
     const isSelected = selectedTargetId === p.id;
@@ -175,13 +175,15 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             onSelectTarget(p.id);
           }
         }}
-        className={`animate-card-in relative rounded-lg border p-1.5 sm:p-2 flex flex-col items-center text-center transition-all duration-200 select-none ${cardSurface}`}
+        className={`animate-card-in relative rounded-lg border p-1.5 sm:p-2 flex flex-col items-center text-center transition-all duration-200 select-none ${bubble && p.isAlive ? 'z-30' : ''} ${cardSurface}`}
       >
-        {/* Live Auto-Fading Speech Bubble (Wolvesville style, edge-aware so #1/#5 never clip) */}
+        {/* Live Auto-Fading Speech Bubble (top-row renders below card so it never covers hint banner; edge-aware so #1/#5 never clip) */}
         {bubble && p.isAlive && (
           <div
             key={bubble.id}
-            className={`animate-speech-pop pointer-events-none absolute -top-2 -translate-y-full z-30 w-max max-w-[145px] sm:max-w-[175px] ${
+            className={`animate-speech-pop pointer-events-none absolute z-30 w-max max-w-[145px] sm:max-w-[175px] ${
+              isTopRow ? 'top-full mt-1.5' : '-top-2 -translate-y-full'
+            } ${
               colIdx === 0
                 ? 'left-0'
                 : colIdx === rowLen - 1
@@ -189,6 +191,15 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
                 : 'left-1/2 -translate-x-1/2'
             }`}
           >
+            {isTopRow && (
+              <div className={`w-2 h-2 border-l border-t rotate-45 -mb-1 relative z-10 ${
+                colIdx === 0 ? 'ml-4' : colIdx === rowLen - 1 ? 'ml-auto mr-4' : 'mx-auto'
+              } ${
+                me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames)
+                  ? 'bg-pink-100 border-pink-400'
+                  : 'bg-white border-slate-300'
+              }`} />
+            )}
             <div className={`px-2 py-1 rounded-lg shadow-lg text-[10px] leading-tight font-medium text-left break-words ${
                 me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames)
                   ? 'bg-pink-100 text-slate-900 border border-pink-400 ring-2 ring-pink-300/80'
@@ -196,13 +207,15 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
               }`}>
               {bubble.text.length > 44 ? `${bubble.text.slice(0, 42)}…` : bubble.text}
             </div>
-            <div className={`w-2 h-2 border-r border-b rotate-45 -mt-1 ${
-              colIdx === 0 ? 'ml-4' : colIdx === rowLen - 1 ? 'ml-auto mr-4' : 'mx-auto'
-            } ${
-              me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames)
-                ? 'bg-pink-100 border-pink-400'
-                : 'bg-white border-slate-300'
-            }`} />
+            {!isTopRow && (
+              <div className={`w-2 h-2 border-r border-b rotate-45 -mt-1 ${
+                colIdx === 0 ? 'ml-4' : colIdx === rowLen - 1 ? 'ml-auto mr-4' : 'mx-auto'
+              } ${
+                me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames)
+                  ? 'bg-pink-100 border-pink-400'
+                  : 'bg-white border-slate-300'
+              }`} />
+            )}
           </div>
         )}
 
@@ -352,12 +365,12 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
         </div>
       )}
 
-      <div className={`grid gap-1.5 sm:gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
-        {topRow.map((p, i) => renderCard(p, i, i, topRow.length))}
+      <div className={`relative z-20 grid gap-1.5 sm:gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
+        {topRow.map((p, i) => renderCard(p, i, i, topRow.length, true))}
       </div>
 
       <div
-        className={`grid gap-1.5 sm:gap-2 ${
+        className={`relative z-10 grid gap-1.5 sm:gap-2 ${
           bottomRow.length === 3
             ? 'grid-cols-3 max-w-[78%] mx-auto'
             : bottomRow.length === 4
@@ -365,7 +378,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             : 'grid-cols-5'
         }`}
       >
-        {bottomRow.map((p, i) => renderCard(p, topCount + i, i, bottomRow.length))}
+        {bottomRow.map((p, i) => renderCard(p, topCount + i, i, bottomRow.length, false))}
       </div>
     </section>
   );

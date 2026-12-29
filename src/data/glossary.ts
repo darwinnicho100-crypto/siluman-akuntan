@@ -33,7 +33,7 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
     term: 'Dual Control (Pengendalian Ganda)',
     category: 'Pengendalian Internal',
     definition:
-      'Mekanisme otorisasi dua lapis milik Kasir. Memblokir 50% dana fraud bila tepat mengunci Bos Koruptor, dan membatalkan fitnah bila Tukang Fitnah ikut bermain.',
+      'Mekanisme otorisasi dua lapis milik Kasir. Menahan 50% dana yang hendak dibobol bila tepat mengunci otorisasi Bos Koruptor.',
   },
   {
     term: 'Vouching (Uji Bukti Transaksi)',
@@ -60,9 +60,9 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
       'Forum pengambilan keputusan pecat bersama. Jika suara seimbang (seri) atau mayoritas abstain (>50%), tidak ada pegawai yang dipecat dan Opini Audit tetap aman.',
   },
   {
-    term: 'Tanda Tangan Palsu (Fitnah)',
-    category: 'Modus Tim Koruptor',
+    term: 'Karyawan (Pegawai Umum)',
+    category: 'Peran Tim Putih',
     definition:
-      'Paraf tiruan dari Tukang Fitnah yang memunculkan jejak mencurigakan di Memo Audit Pagi sekaligus mengecoh pemeriksaan malam, kecuali dibatalkan Dual Control Kasir.',
+      'Pegawai jujur tanpa skill malam. Mengandalkan pengamatan diskusi siang, kecocokan argumen, dan suara voting untuk menyingkirkan Tim Koruptor.',
   },
 ];
