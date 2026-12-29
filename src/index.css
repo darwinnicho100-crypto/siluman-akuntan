@@ -20,7 +20,7 @@
   /* Derived accessible muted tones strictly mixed from palette tokens */
   --tinta-redup: color-mix(in srgb, var(--tinta) 74%, var(--kertas));
   --teks-malam-redup: color-mix(in srgb, var(--teks-malam) 78%, var(--panel-malam));
-  --kertas-aktif: color-mix(in srgb, var(--kuning) 22%, var(--kertas));
+  --kertas-aktif: color-mix(in srgb, var(--hijau) 20%, var(--kertas));
   --malam-aktif: color-mix(in srgb, var(--kuning) 16%, var(--panel-malam));
   --kertas-bahaya: color-mix(in srgb, var(--merah) 10%, var(--kertas));
   --malam-bahaya: color-mix(in srgb, var(--merah) 18%, var(--panel-malam));

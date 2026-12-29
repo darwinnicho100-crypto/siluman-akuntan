@@ -206,8 +206,8 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
           backgroundColor: cardBg,
           borderColor: cardBorderColor,
           borderStyle: cardBorderStyle,
-          borderWidth: isSelected ? '2px' : '2px',
-          borderTopWidth: isSelected ? '4px' : '2px',
+          borderWidth: '2px',
+          boxShadow: isSelected ? `inset 0 2px 0 ${cardBorderColor}` : 'none',
           color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
           opacity: p.isAlive ? 1 : 0.72,
         }}
