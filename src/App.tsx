@@ -17,6 +17,7 @@ import { TopHudBar } from './components/TopHudBar';
 import { getActiveRoleIds, PLAYER_COUNT, ROLES } from './data/roles';
 import { chooseBotHrdSkorsingTarget, generateBotDayMessages } from './engine/botAI';
 import {
+  MIN_VOTES_TO_FIRE,
   applyHrdSkorsing,
   initMatch,
   initMultiplayerMatch,
@@ -404,7 +405,7 @@ export function App() {
           phase: 'VOTE',
           kind: 'SYSTEM',
           title: `VOTING PECAT • HARI ${curr.day}`,
-          body: 'Waktu diskusi habis. Pilih 1 orang untuk dipecat.',
+          body: `Waktu diskusi habis. Pilih 1 orang untuk dipecat (minimal ${MIN_VOTES_TO_FIRE} suara).`,
           timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
         },
       ],

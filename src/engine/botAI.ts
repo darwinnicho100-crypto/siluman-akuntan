@@ -259,8 +259,8 @@ export function generateBotDayMessages(
         body = `Semalam aku kunci otorisasi transaksi ${lockedName} dan separuh pencairan kas tertahan! ${lockedName} jelas Bos Koruptor!`;
       } else {
         body = isSelf
-          ? 'Semalam aku kunci otorisasi transaksiku sendiri, aman.'
-          : `Semalam aku kunci otorisasi transaksi ${lockedName}, aman.`;
+          ? 'Semalam aku kunci otorisasi transaksiku sendiri, tidak ada pencairan yang tertahan.'
+          : `Semalam aku kunci otorisasi transaksi ${lockedName}, dia bukan Bos Koruptor.`;
       }
     } else if (bot.roleId === 'kepala_gudang') {
       body = 'Aku fokus jaga arsip dulu, jangan sampai asal buka jabatan biar tidak kena Surat Mutasi.';

@@ -26,6 +26,9 @@ import {
   RngFn,
 } from './botAI';
 
+// A player is fired only with a unique top vote of at least this many votes (applies to everyone).
+export const MIN_VOTES_TO_FIRE = 3;
+
 /** Standar Audit SA 700 / SA 705 (Mode Pro) */
 const OPINION_ORDER: AuditOpinion[] = ['WTP', 'WDP', 'TW', 'TMP'];
 
@@ -826,13 +829,17 @@ export function resolveNightMulti(
       const isSelfGuard = target?.id === actor.id;
       const guardStatus = dualControlHalved
         ? `${tLabel}: BOS KORUPTOR! Otorisasi transaksinya dikunci & separuh pencairan kas ditahan!`
-        : `${isSelfGuard ? 'Otorisasi transaksimu sendiri' : `Otorisasi transaksi ${tLabel || 'kas kantor'}`} dikunci: aman ✓`;
+        : `${isSelfGuard ? 'Kamu mengunci transaksimu sendiri' : `${tLabel}: bukan Bos Koruptor`}, tidak ada pencairan yang tertahan malam ini.`;
+      // Only the active Bos can be blocked, so never let the report imply the target is clean.
+      const skimNote = isEmergencySkim
+        ? ` Bos sudah keluar, sisa koruptor tetap mengambil Rp ${actualLoss} Jt dan tidak bisa ditahan.`
+        : '';
       const proBankNote = isPro ? ` • Info rekening: ${scheme.bankAccountDetail} (-Rp ${actualLoss} Jt)` : '';
       report = {
         day: state.day,
         recipientId: actor.id,
         title: 'Tahan Pencairan',
-        body: `${guardStatus}${proBankNote}`,
+        body: `${guardStatus}${skimNote}${proBankNote}`,
         isDualControl: true,
         isSuspiciousResult: dualControlHalved,
         targetId: target?.id,
@@ -1139,7 +1146,8 @@ export function resolveVoteMulti(
   const isQuorumFailed =
     eligibleCount === 0 || maxVotes === 0 || abstainCount > eligibleCount / 2;
   const isTie = !isQuorumFailed && topIds.length > 1;
-  const eliminatedPlayerId = isQuorumFailed || isTie ? null : topIds[0];
+  const isBelowMinVotes = !isQuorumFailed && !isTie && maxVotes < MIN_VOTES_TO_FIRE;
+  const eliminatedPlayerId = isQuorumFailed || isTie || isBelowMinVotes ? null : topIds[0];
 
   let eliminatedPlayer: Player | null = null;
   let opinionDropped = false;
@@ -1200,6 +1208,7 @@ export function resolveVoteMulti(
     eliminatedPlayerId,
     isTie,
     isQuorumFailed,
+    isBelowMinVotes,
     opinionDropped,
     newOpinion,
     wrongFiresAfterVote: newWrongFires,
@@ -1232,6 +1241,8 @@ export function resolveVoteMulti(
     }
   } else if (isQuorumFailed) {
     resultBody = `Mayoritas pilih lewati (${abstainCount}/${eligibleCount}). Tidak ada yang dipecat.`;
+  } else if (isBelowMinVotes) {
+    resultBody = `Suara terbanyak cuma ${maxVotes}, belum cukup untuk memecat (minimal ${MIN_VOTES_TO_FIRE}). Tidak ada yang dipecat.`;
   } else {
     resultBody = 'Voting seri. Tidak ada yang dipecat.';
   }

@@ -145,6 +145,7 @@ export interface VoteTally {
   eliminatedPlayerId: string | null;
   isTie: boolean;
   isQuorumFailed?: boolean;
+  isBelowMinVotes?: boolean; // Unique top vote, but fewer than MIN_VOTES_TO_FIRE
   opinionDropped: boolean;
   newOpinion: AuditOpinion;
   wrongFiresAfterVote: number;

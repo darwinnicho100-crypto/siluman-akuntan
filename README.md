@@ -20,6 +20,9 @@ Game web *social deduction* bertema audit & investigasi korporasi untuk **10 pem
 9. **Konsultan Licik — Pancing Pecat**: menang sendirian kalau dipecat lewat voting. Terseret Orang Dalam atau Surat Mutasi tidak dihitung.
 10. **Pemeriksa Pajak — Tunjuk Bos**: tiap malam tebak siapa Bos. Menang kalau tebakan terakhirnya benar dan dia masih bertahan saat game selesai.
 
+## Aturan Voting
+Seseorang dipecat kalau suaranya terbanyak, tidak seri, dan minimal 3 suara. Kalau lebih dari setengah pemilih melewati voting, tidak ada yang dipecat.
+
 ## Mode Bermain
 - **Main Bareng (Multiplayer Room 10 Kursi)**: Host dapat menambah atau menghapus bot satu per satu, atau mengisi semua kursi kosong dengan bot. Game dimulai saat tepat 10 kursi terisi. Teman yang bergabung saat kursi penuh oleh bot akan otomatis menggantikan bot.
 - **Coba Sendiri (Solo)**: langsung bermain 1 pemain + 9 bot dengan 1 klik, atau acak lewat Roulette / Dev role picker.

@@ -33,7 +33,7 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
     term: 'Dual Control (Tahan Pencairan)',
     category: 'Pengendalian Internal',
     definition:
-      'Mekanisme otorisasi dua lapis milik Kasir. Menahan 50% dana yang hendak dibobol bila tepat mengunci otorisasi Bos Koruptor.',
+      'Mekanisme otorisasi dua lapis milik Kasir. Menahan 50% dana yang hendak dibobol bila tepat mengunci otorisasi Bos Koruptor. Hasil "bukan Bos Koruptor" tidak berarti orang itu bersih.',
   },
   {
     term: 'Bukti Serah Terima (Kepala Gudang)',
@@ -63,7 +63,7 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
     term: 'Sidang Komite Audit',
     category: 'Tata Kelola',
     definition:
-      'Forum pengambilan keputusan pecat bersama untuk 10 pemain. Jika suara seimbang (seri) atau mayoritas abstain (>50% pemilih sah), tidak ada pegawai yang dipecat.',
+      'Forum pengambilan keputusan pecat bersama untuk 10 pemain. Seseorang dipecat jika suaranya terbanyak dan minimal 3 suara. Jika suara seimbang (seri) atau mayoritas abstain (>50% pemilih sah), tidak ada pegawai yang dipecat.',
   },
   {
     term: 'Karyawan (Pegawai Umum)',
