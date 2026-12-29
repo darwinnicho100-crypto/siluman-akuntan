@@ -153,7 +153,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     return (
       <footer
         style={footerStyle}
-        className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+        className="relative z-20 shrink-0 px-2 py-1.5 flex items-center justify-between gap-2"
       >
         <div className="flex items-center gap-2 text-[14px] min-w-0">
           <Skull
@@ -209,7 +209,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
       return (
         <footer
           style={footerStyle}
-          className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+          className="relative z-20 shrink-0 px-2 py-1.5 flex items-center justify-between gap-2"
         >
           <div
             className="flex items-center gap-2 text-[14px] font-mono-ledger font-semibold min-w-0"
@@ -242,7 +242,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     if (role.choosesFraudScheme) {
       if (!isPro) {
         return (
-          <footer style={footerStyle} className="relative z-20 shrink-0 p-2">
+          <footer style={footerStyle} className="relative z-20 shrink-0 px-2 py-1.5">
             <GameButton
               variant="aksi-malam"
               size="besar"
@@ -260,7 +260,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
 
       const chosenScheme = FRAUD_SCHEME_LIST.find((s) => s.id === selectedFraudSchemeId);
       return (
-        <footer style={footerStyle} className="relative z-20 shrink-0 p-2 space-y-2">
+        <footer style={footerStyle} className="relative z-20 shrink-0 px-2 py-1.5 space-y-2">
           <div className="flex items-center gap-2 overflow-x-auto ledger-scroll">
             {FRAUD_SCHEME_LIST.map((scheme) => {
               const active = selectedFraudSchemeId === scheme.id;
@@ -306,7 +306,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     // Roles without night target (Karyawan, HRD, Konsultan Licik) — SAME aksi-malam variant
     if (!role.needsNightTarget) {
       return (
-        <footer style={footerStyle} className="relative z-20 shrink-0 p-2">
+        <footer style={footerStyle} className="relative z-20 shrink-0 px-2 py-1.5">
           <GameButton
             variant="aksi-malam"
             size="besar"
@@ -340,7 +340,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     const nightVerb = getNightActionVerb(human.roleId);
 
     return (
-      <footer style={footerStyle} className="relative z-20 shrink-0 p-2 space-y-2">
+      <footer style={footerStyle} className="relative z-20 shrink-0 px-2 py-1.5 space-y-2">
         {canOfferMutation && (
           <div
             className="rounded-[3px] px-3 py-2 space-y-2"
@@ -452,7 +452,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
       );
     }
     return (
-      <footer style={footerStyle} className="relative z-20 shrink-0 p-2">
+      <footer style={footerStyle} className="relative z-20 shrink-0 px-2 py-1.5">
         <GameButton
           variant="utama"
           size="besar"
@@ -497,52 +497,79 @@ export const ActionDock: React.FC<ActionDockProps> = ({
       setChatInput((prev) => (prev.startsWith(tag) ? prev : `${tag}${prev}`));
     };
 
+    const hasContextRow = Boolean(selectedTarget || canHrdSkorsing);
+
     return (
-      <footer style={footerStyle} className="relative z-20 shrink-0 p-2 space-y-2">
-        <div className="flex items-center gap-2 overflow-x-auto ledger-scroll">
-          {selectedTarget && (
-            <GameButton
-              variant="garis"
-              size="sedang"
-              theme={theme}
-              onClick={quickFillTarget}
-              className="shrink-0 font-mono-ledger"
-            >
-              Mention #{selectedTarget.seat}
-            </GameButton>
-          )}
+      <footer style={footerStyle} className="relative z-20 shrink-0 px-2 py-1.5 space-y-1.5">
+        {hasContextRow && (
+          <div className="flex items-center gap-1.5 overflow-x-auto ledger-scroll">
+            {selectedTarget && (
+              <GameButton
+                variant="garis"
+                size="sedang"
+                theme={theme}
+                onClick={quickFillTarget}
+                className="shrink-0 font-mono-ledger !min-h-[34px] !py-1 !px-2 !mb-0 !shadow-none text-[12px]"
+              >
+                Mention #{selectedTarget.seat}
+              </GameButton>
+            )}
 
-          {canHrdSkorsing && (
-            <GameButton
-              variant="garis"
-              size="sedang"
-              theme={theme}
-              disabled={!selectedTarget}
-              onClick={() => {
-                soundEngine.playClick();
-                onUseHrdSkorsing();
-              }}
-              title="Sekali per game: target tidak bisa ikut voting hari ini"
-              className="shrink-0"
-            >
-              <Ban className="w-4 h-4 shrink-0" />
-              <span>
-                {selectedTarget ? `Skors #${selectedTarget.seat}` : 'Pilih 1 orang dulu'}
-              </span>
-            </GameButton>
-          )}
+            {canHrdSkorsing && (
+              <GameButton
+                variant="garis"
+                size="sedang"
+                theme={theme}
+                disabled={!selectedTarget}
+                onClick={() => {
+                  soundEngine.playClick();
+                  onUseHrdSkorsing();
+                }}
+                title="Sekali per game: target tidak bisa ikut voting hari ini"
+                className="shrink-0 !min-h-[34px] !py-1 !px-2 !mb-0 !shadow-none text-[12px]"
+              >
+                <Ban className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {selectedTarget ? `Skors #${selectedTarget.seat}` : 'Pilih 1 orang dulu'}
+                </span>
+              </GameButton>
+            )}
+          </div>
+        )}
 
+        <form onSubmit={handleSend} className="flex items-center gap-1.5">
+          <input
+            type="text"
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            placeholder="Ketik pesan (#3 sus)..."
+            className="flex-1 min-w-0 min-h-[42px] px-2.5 py-1.5 rounded-[3px] text-[14px] ui-focus"
+            style={{
+              backgroundColor: 'var(--kertas)',
+              border: '2px solid var(--tinta)',
+              color: 'var(--tinta)',
+            }}
+          />
+          <GameButton
+            variant="ikon"
+            theme={theme}
+            type="submit"
+            aria-label="Kirim"
+            className="!min-h-[42px] !min-w-[42px]"
+          >
+            <Send className="w-4 h-4" />
+          </GameButton>
           {isSuspended ? (
             <span
-              className="ml-auto shrink-0 px-3 py-2 rounded-[3px] font-mono-ledger text-[12px] font-bold flex items-center gap-1"
+              className="shrink-0 min-h-[42px] px-2 rounded-[3px] font-mono-ledger text-[11px] font-bold flex items-center gap-1"
               style={{
                 backgroundColor: 'var(--kertas-aktif)',
                 border: '2px solid var(--tinta)',
                 color: 'var(--tinta)',
               }}
             >
-              <Ban className="w-4 h-4 shrink-0" />
-              <span>Diskors hari ini</span>
+              <Ban className="w-3.5 h-3.5 shrink-0" />
+              <span>Diskors</span>
             </span>
           ) : (
             <GameButton
@@ -555,12 +582,12 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                 soundEngine.playClick();
                 onToggleReadyVote();
               }}
-              className="ml-auto shrink-0"
+              className="shrink-0 !min-h-[42px] !px-2 !py-1 !mb-0 !shadow-none text-[12px]"
             >
               {isReady ? (
-                <Check className="w-4 h-4 shrink-0" />
+                <Check className="w-3.5 h-3.5 shrink-0" />
               ) : (
-                <Vote className="w-4 h-4 shrink-0" />
+                <Vote className="w-3.5 h-3.5 shrink-0" />
               )}
               <span>
                 {eligibleHumans.length <= 1
@@ -571,29 +598,6 @@ export const ActionDock: React.FC<ActionDockProps> = ({
               </span>
             </GameButton>
           )}
-        </div>
-
-        <form onSubmit={handleSend} className="flex items-center gap-2">
-          <input
-            type="text"
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            placeholder="Ketik pesan (mis. #3 sus, #5 aman)..."
-            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-[3px] text-[14px] ui-focus"
-            style={{
-              backgroundColor: 'var(--kertas)',
-              border: '2px solid var(--tinta)',
-              color: 'var(--tinta)',
-            }}
-          />
-          <GameButton
-            variant="ikon"
-            theme={theme}
-            type="submit"
-            aria-label="Kirim"
-          >
-            <Send className="w-4 h-4" />
-          </GameButton>
         </form>
       </footer>
     );
@@ -604,7 +608,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     return (
       <footer
         style={footerStyle}
-        className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+        className="relative z-20 shrink-0 px-2 py-1.5 flex items-center justify-between gap-2"
       >
         <div className="flex items-center gap-2 text-[14px] font-semibold min-w-0">
           <Ban className="w-4 h-4 shrink-0" style={{ color: 'var(--merah)' }} />
@@ -647,7 +651,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
         {stampOverlay}
         <footer
           style={footerStyle}
-          className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+          className="relative z-20 shrink-0 px-2 py-1.5 flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2 text-[14px] font-mono-ledger font-bold min-w-0">
             <Clock className="w-4 h-4 shrink-0" />
@@ -679,7 +683,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
       {stampOverlay}
       <footer
         style={footerStyle}
-        className="relative z-20 shrink-0 p-2 flex items-center gap-2"
+        className="relative z-20 shrink-0 px-2 py-1.5 flex items-center gap-2"
       >
         <GameButton
           variant="garis"

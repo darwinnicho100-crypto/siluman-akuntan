@@ -2,7 +2,8 @@ import React from 'react';
 import { BookMarked, X } from 'lucide-react';
 import { getActiveRoleIds, ROLES } from '../data/roles';
 import { RoleId } from '../types/game';
-import { FactionEmblem, RoleEmblem } from './BrandIcons';
+import { FactionEmblem } from './BrandIcons';
+import { RoleAvatar } from './RoleAvatar';
 import { GameButton } from './GameButton';
 
 interface RoleCodexSidebarProps {
@@ -76,7 +77,7 @@ export const RoleCodexSidebar: React.FC<RoleCodexSidebarProps> = ({
                 opacity: isDead ? 0.55 : 1,
               }}
             >
-              <RoleEmblem roleId={role.id} className="w-6 h-6 shrink-0 mt-1" />
+              <RoleAvatar roleId={role.id} variant="icon" className="w-9 h-9 rounded-[3px] shrink-0 mt-0.5 border border-[var(--tinta)]" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className={`font-bold text-[14px] truncate ${isDead ? 'line-through' : ''}`}>

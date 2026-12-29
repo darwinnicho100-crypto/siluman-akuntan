@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { getActiveRoleIds, ROLES } from '../data/roles';
 import { RoleId } from '../types/game';
-import { RoleEmblem } from './BrandIcons';
-import { GameButton } from './GameButton';
+import { RoleAvatar } from './RoleAvatar';
 
 interface RoleStripProps {
   humanRoleId: RoleId;
@@ -18,11 +17,10 @@ export const RoleStrip: React.FC<RoleStripProps> = ({
   const [inspectedRoleId, setInspectedRoleId] = useState<RoleId | null>(null);
   const activeRoleIds = getActiveRoleIds();
   const inspected = inspectedRoleId ? ROLES[inspectedRoleId] : null;
-  const theme = isLight ? 'light' : 'dark';
 
   return (
     <div
-      className="relative z-10 lg:hidden shrink-0 px-2 py-1"
+      className="relative z-10 lg:hidden shrink-0 px-1.5 py-0.5"
       style={{
         backgroundColor: isLight ? 'var(--kertas)' : 'var(--panel-malam)',
         borderBottom: isLight ? '1px solid var(--garis-kertas)' : '1px solid var(--garis-malam)',
@@ -36,51 +34,53 @@ export const RoleStrip: React.FC<RoleStripProps> = ({
           const isSelected = inspectedRoleId === roleId;
 
           return (
-            <GameButton
+            <button
               key={roleId}
-              variant="garis"
-              size="sedang"
-              theme={theme}
-              active={isSelected}
+              type="button"
               onClick={() => setInspectedRoleId((prev) => (prev === roleId ? null : roleId))}
               title={`${role.name}: ${role.summary}`}
-              className={`shrink-0 !mb-0 !shadow-none !px-2 text-[12px] ${
+              className={`shrink-0 h-6 px-1.5 rounded-[3px] inline-flex items-center gap-1 text-[11px] font-bold leading-none cursor-pointer ${
                 isDead ? 'opacity-50 line-through' : ''
               }`}
-              style={
-                isMine && !isSelected
-                  ? {
-                      borderColor: 'var(--kuning)',
-                      borderWidth: '2px',
-                    }
-                  : !isSelected
-                  ? {
-                      borderColor: isLight ? 'var(--garis-kertas)' : 'var(--garis-malam)',
-                    }
-                  : undefined
-              }
+              style={{
+                backgroundColor: isSelected
+                  ? isLight
+                    ? 'var(--kertas-aktif)'
+                    : 'var(--malam-aktif)'
+                  : 'transparent',
+                color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
+                border: isSelected
+                  ? `1.5px solid ${isLight ? 'var(--hijau)' : 'var(--kuning)'}`
+                  : isMine
+                  ? '1.5px solid var(--kuning)'
+                  : isLight
+                  ? '1px solid var(--garis-kertas)'
+                  : '1px solid var(--garis-malam)',
+              }}
             >
-              <RoleEmblem roleId={roleId} className="w-4 h-4 shrink-0" />
+              <RoleAvatar roleId={roleId} variant="icon" className="w-4 h-4 rounded-[2px] shrink-0" />
               <span className="whitespace-nowrap">{role.shortName}</span>
-            </GameButton>
+            </button>
           );
         })}
       </div>
 
       {inspected && (
-        <GameButton
-          variant="garis"
-          size="sedang"
-          theme={theme}
-          fullWidth
+        <button
+          type="button"
           onClick={() => setInspectedRoleId(null)}
-          className="mt-1 !mb-0 !shadow-none !justify-start text-left !whitespace-normal"
+          className="mt-1 w-full px-2 py-1 rounded-[3px] flex items-center gap-2 text-left cursor-pointer"
+          style={{
+            backgroundColor: isLight ? 'var(--kertas-aktif)' : 'var(--malam-aktif)',
+            color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
+            border: isLight ? '1px solid var(--tinta)' : '1px solid var(--garis-malam)',
+          }}
         >
-          <RoleEmblem roleId={inspected.id} className="w-4 h-4 shrink-0" />
+          <RoleAvatar roleId={inspected.id} variant="icon" className="w-6 h-6 rounded-[2px] shrink-0" />
           <span className="min-w-0 flex-1 text-[12px] leading-snug">
             <strong>{inspected.name}</strong> ({inspected.abilityName}): {inspected.summary}
           </span>
-        </GameButton>
+        </button>
       )}
     </div>
   );

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { ActionDock } from './components/ActionDock';
-import { RoleEmblem, SilumanLogo } from './components/BrandIcons';
+import { SilumanLogo } from './components/BrandIcons';
+import { RoleAvatar } from './components/RoleAvatar';
 import { GameOverModal } from './components/GameOverModal';
 import { GlossaryModal } from './components/GlossaryModal';
 import { LobbyScreen } from './components/LobbyScreen';
@@ -1522,7 +1523,7 @@ export function App() {
                   border: '2px solid var(--kuning)',
                 }}
               >
-                <RoleEmblem roleId={mpRouletteLockedRole} className="w-9 h-9 shrink-0 mt-1" />
+                <RoleAvatar roleId={mpRouletteLockedRole} variant="icon" className="w-12 h-12 rounded-[3px] shrink-0 mt-0.5 border border-[var(--tinta)]" />
                 <div className="min-w-0">
                   <div className="text-[16px] font-bold">
                     {ROLES[mpRouletteLockedRole].name}

@@ -3,7 +3,7 @@ import { ArrowRight, Users } from 'lucide-react';
 import { ROLES } from '../data/roles';
 import { Player, RoleId } from '../types/game';
 import { soundEngine } from '../utils/sound';
-import { RoleEmblem } from './BrandIcons';
+import { RoleAvatar } from './RoleAvatar';
 import { GameButton } from './GameButton';
 
 interface RoleRevealOverlayProps {
@@ -40,21 +40,21 @@ export const RoleRevealOverlay: React.FC<RoleRevealOverlayProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center p-4 select-none overflow-hidden"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center p-3 select-none overflow-hidden"
       style={{
         backgroundColor: 'var(--panel-malam)',
         color: 'var(--teks-malam)',
       }}
     >
       <div
-        className="w-full max-w-sm rounded-[3px] p-4 flex flex-col items-center text-center space-y-4"
+        className="w-full max-w-sm rounded-[3px] p-4 flex flex-col items-center text-center space-y-3"
         style={{
           backgroundColor: 'var(--panel-malam)',
           border: '2px solid var(--garis-malam)',
         }}
       >
         <span
-          className="px-3 py-1 rounded-[3px] text-[12px] font-mono-ledger font-bold tracking-widest uppercase"
+          className="px-3 py-0.5 rounded-[3px] text-[12px] font-mono-ledger font-bold tracking-widest uppercase"
           style={{
             border: '2px solid var(--garis-malam)',
             color: meta.accent,
@@ -64,28 +64,32 @@ export const RoleRevealOverlay: React.FC<RoleRevealOverlayProps> = ({
         </span>
 
         <div
-          className="w-20 h-20 rounded-[3px] flex items-center justify-center"
+          className="w-24 h-32 rounded-[3px] overflow-hidden shrink-0"
           style={{
-            backgroundColor: 'var(--hijau)',
-            border: '2px solid var(--tinta)',
+            border: '2px solid var(--kuning)',
           }}
         >
-          <RoleEmblem roleId={role.id} className="w-12 h-12" />
+          <RoleAvatar
+            roleId={role.id}
+            variant="portrait"
+            alt={role.name}
+            className="w-full h-full"
+          />
         </div>
 
-        <div className="space-y-1">
-          <h2 className="text-[28px] font-bold leading-tight">{role.name}</h2>
+        <div className="space-y-0.5">
+          <h2 className="text-[24px] font-bold leading-tight">{role.name}</h2>
           <div
             className="text-[12px] font-mono-ledger font-bold uppercase tracking-wider"
             style={{ color: 'var(--kuning)' }}
           >
             Skill: {role.abilityName}
           </div>
-          <p className="text-[14px] leading-snug pt-1">{role.summary}</p>
+          <p className="text-[13px] leading-snug pt-0.5">{role.summary}</p>
         </div>
 
         <div
-          className="w-full px-3 py-2 rounded-[3px] text-[14px] text-left"
+          className="w-full px-3 py-2 rounded-[3px] text-[13px] text-left"
           style={{
             border: '1px solid var(--garis-malam)',
             borderLeft: '4px solid var(--kuning)',
@@ -96,7 +100,7 @@ export const RoleRevealOverlay: React.FC<RoleRevealOverlayProps> = ({
 
         {partners.length > 0 && (
           <div
-            className="w-full px-3 py-2 rounded-[3px] text-[14px] flex items-center gap-2 text-left"
+            className="w-full px-3 py-2 rounded-[3px] text-[13px] flex items-center gap-2 text-left"
             style={{
               backgroundColor: 'var(--malam-bahaya)',
               border: '1px solid var(--merah)',

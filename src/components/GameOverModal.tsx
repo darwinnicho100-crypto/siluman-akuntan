@@ -5,6 +5,7 @@ import { GameState } from '../types/game';
 import { buildMatchLogText } from '../utils/logExport';
 import { soundEngine } from '../utils/sound';
 import { GameButton } from './GameButton';
+import { RoleAvatar } from './RoleAvatar';
 
 interface GameOverModalProps {
   state: GameState;
@@ -138,6 +139,13 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                 }}
               >
                 <div className="flex items-center gap-2 min-w-0">
+                  {role && (
+                    <RoleAvatar
+                      roleId={role.id}
+                      variant="icon"
+                      className="w-7 h-7 rounded-[2px] shrink-0 border border-[var(--garis-malam)]"
+                    />
+                  )}
                   <span
                     className="font-mono-ledger text-[12px] font-bold shrink-0"
                     style={{ color: 'var(--kuning)' }}

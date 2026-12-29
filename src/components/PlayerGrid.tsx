@@ -1,11 +1,11 @@
 import React from 'react';
-import { Ban, Check, Lock } from 'lucide-react';
+import { Ban, Check, MessageSquare } from 'lucide-react';
 import { ROLES } from '../data/roles';
 import { GamePhase, Player, RoleId, SuspectTag } from '../types/game';
 import { soundEngine } from '../utils/sound';
 import { isMentioningPlayer } from '../utils/mentions';
-import { RoleEmblem } from './BrandIcons';
-import { GameButton } from './GameButton';
+import { getVisibleRoleForPlayer } from '../utils/roleVisibility';
+import { MysteryAvatar, RoleAvatar } from './RoleAvatar';
 
 export interface SpeechBubbleData {
   id: string;
@@ -35,28 +35,28 @@ function getTagDisplay(tag: SuspectTag) {
     case 'safe':
       return {
         label: '✓',
-        title: 'Tandai: Aman (tap untuk ganti)',
+        title: 'Catatan: Aman (tap ganti)',
         bg: 'var(--hijau)',
         fg: 'var(--putih)',
       };
     case 'sus':
       return {
         label: '?',
-        title: 'Tandai: Curiga (tap untuk ganti)',
+        title: 'Catatan: Curiga (tap ganti)',
         bg: 'var(--kuning)',
         fg: 'var(--tinta)',
       };
     case 'evil':
       return {
         label: '!',
-        title: 'Tandai: Koruptor (tap untuk ganti)',
+        title: 'Catatan: Koruptor (tap ganti)',
         bg: 'var(--merah)',
         fg: 'var(--putih)',
       };
     default:
       return {
         label: '·',
-        title: 'Catatan pribadi (tap untuk tandai)',
+        title: 'Catatan pribadi (tap tandai)',
         bg: 'transparent',
         fg: 'inherit',
       };
@@ -81,13 +81,8 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
   onCycleSuspectTag,
 }) => {
   const myRole = ROLES[humanRoleId];
-  const humanFaction = myRole.faction;
   const me = players.find((p) => p.id === localPlayerId);
   const allPlayerNames = players.map((p) => p.name);
-  const topCount = players.length <= 7 ? 4 : Math.ceil(players.length / 2);
-  const topRow = players.slice(0, topCount);
-  const bottomRow = players.slice(topCount);
-  const theme = isLight ? 'light' : 'dark';
 
   const canSelectPlayer = (p: Player): boolean => {
     if (!p.isAlive || lockedAction || !me?.isAlive) return false;
@@ -96,7 +91,11 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
     if (phase === 'NIGHT') {
       if (!myRole.needsNightTarget) return false;
       if (humanRoleId !== 'kasir_utama' && isMe) return false;
-      if (humanRoleId === 'orang_dalam' && p.roleId !== 'hidden' && ROLES[p.roleId].faction === 'HITAM') {
+      if (
+        humanRoleId === 'orang_dalam' &&
+        p.roleId !== 'hidden' &&
+        ROLES[p.roleId].faction === 'HITAM'
+      ) {
         return false;
       }
       return true;
@@ -107,366 +106,299 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
     return false;
   };
 
-  let hintText: string | null = null;
-  if (me?.isAlive && !lockedAction) {
-    if (phase === 'NIGHT') {
-      hintText = myRole.nightPrompt;
-    } else if (phase === 'VOTE') {
-      hintText = 'Pilih 1 kartu pegawai untuk dipecat, lalu tekan PECAT.';
-    } else if (phase === 'DAY') {
-      hintText = 'Tap kartu untuk mention #nomor • Tap kotak kanan atas untuk catatan.';
-    }
-  }
-
-  const renderCard = (
-    p: Player,
-    _idx: number,
-    colIdx: number,
-    rowLen: number,
-    isTopRow: boolean
-  ) => {
-    const isMe = p.id === localPlayerId;
-    const selectable = canSelectPlayer(p);
-    const isSelected = selectedTargetId === p.id;
-    const pRole = p.roleId !== 'hidden' ? ROLES[p.roleId] : null;
-    const showRole = Boolean(
-      pRole &&
-        (isMe ||
-          !p.isAlive ||
-          phase === 'GAME_OVER' ||
-          (humanFaction === 'HITAM' && pRole.faction === 'HITAM'))
-    );
-    const isMyTumbal =
-      humanRoleId === 'orang_dalam' && orangDalamTargetId === p.id && p.isAlive;
-    const isMyTaxGuess =
-      humanRoleId === 'petugas_pajak_independen' && independentTaxGuessId === p.id && p.isAlive;
-    const isMyProtected =
-      humanRoleId === 'kepala_gudang' && gudangProtectedId === p.id && p.isAlive;
-    const isSuspended = suspendedPlayerId === p.id && p.isAlive;
-
-    const bubble = activeBubbles[p.id];
-    const tag = suspectTags[p.id] ?? 'none';
-    const tagInfo = getTagDisplay(tag);
-    const showTagButton = p.isAlive && !isMe && phase !== 'GAME_OVER';
-
-    const cardBg = !p.isAlive
-      ? isLight
-        ? 'var(--garis-kertas)'
-        : 'var(--panel-malam)'
-      : isSelected
-      ? isLight
-        ? 'var(--kertas-aktif)'
-        : 'var(--malam-aktif)'
-      : isLight
-      ? 'var(--kertas)'
-      : 'var(--panel-malam)';
-
-    const cardBorderColor = !p.isAlive
-      ? isLight
-        ? 'var(--tinta-redup)'
-        : 'var(--garis-malam)'
-      : isSelected
-      ? isLight
-        ? 'var(--hijau)'
-        : 'var(--kuning)'
-      : isSuspended
-      ? 'var(--merah)'
-      : isLight
-      ? 'var(--tinta)'
-      : 'var(--garis-malam)';
-
-    const cardBorderStyle = !p.isAlive || isSuspended ? 'dashed' : 'solid';
-
-    const mentionedMeInBubble =
-      bubble &&
-      me &&
-      p.id !== localPlayerId &&
-      isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames);
-
-    return (
-      <div
-        key={p.id}
-        role="button"
-        tabIndex={selectable ? 0 : -1}
-        aria-disabled={!selectable}
-        aria-pressed={isSelected}
-        onClick={() => {
-          if (!selectable) return;
-          soundEngine.playClick();
-          onSelectTarget(p.id);
-        }}
-        onKeyDown={(e) => {
-          if (selectable && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            soundEngine.playClick();
-            onSelectTarget(p.id);
-          }
-        }}
-        style={{
-          backgroundColor: cardBg,
-          borderColor: cardBorderColor,
-          borderStyle: cardBorderStyle,
-          borderWidth: '2px',
-          boxShadow: isSelected ? `inset 0 2px 0 ${cardBorderColor}` : 'none',
-          color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
-          opacity: p.isAlive ? 1 : 0.72,
-        }}
-        className={`relative rounded-[3px] p-1 flex flex-col items-center text-center select-none ${
-          selectable ? 'cursor-pointer' : 'cursor-default'
-        } ${isLight ? 'ui-focus' : 'ui-focus-dark'} ${bubble && p.isAlive ? 'z-30' : ''}`}
-      >
-        {/* Speech Bubble */}
-        {bubble && p.isAlive && (
-          <div
-            key={bubble.id}
-            className={`animate-speech-pop pointer-events-none absolute z-30 w-max max-w-[160px] sm:max-w-[184px] ${
-              isTopRow ? 'top-full mt-1' : '-top-2 -translate-y-full'
-            } ${
-              colIdx === 0
-                ? 'left-0'
-                : colIdx === rowLen - 1
-                ? 'right-0'
-                : 'left-1/2 -translate-x-1/2'
-            }`}
-          >
-            <div
-              className="px-2 py-1 rounded-[3px] text-[12px] leading-snug font-semibold text-left break-words"
-              style={{
-                backgroundColor: mentionedMeInBubble ? 'var(--sebut)' : 'var(--kertas)',
-                color: 'var(--tinta)',
-                border: `2px solid ${mentionedMeInBubble ? 'var(--sebut-garis)' : 'var(--tinta)'}`,
-              }}
-            >
-              {mentionedMeInBubble ? '@ ' : ''}
-              {bubble.text.length > 44 ? `${bubble.text.slice(0, 42)}…` : bubble.text}
-            </div>
-          </div>
-        )}
-
-        {/* Top row: Big seat number + Tag/Vote/Selected mark */}
-        <div className="w-full flex items-center justify-between gap-1">
-          <span
-            className="font-mono-ledger text-[14px] font-bold leading-none"
-            style={{
-              color: isSelected
-                ? isLight
-                  ? 'var(--hijau)'
-                  : 'var(--kuning)'
-                : isLight
-                ? 'var(--tinta)'
-                : 'var(--kuning)',
-            }}
-          >
-            #{p.seat}
-          </span>
-
-          <div className="flex items-center shrink-0">
-            {showTagButton && (
-              <GameButton
-                variant="ikon"
-                size="mark"
-                theme={theme}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  soundEngine.playClick();
-                  onCycleSuspectTag(p.id);
-                }}
-                title={tagInfo.title}
-                aria-label={tagInfo.title}
-                style={
-                  tag !== 'none'
-                    ? {
-                        backgroundColor: tagInfo.bg,
-                        color: tagInfo.fg,
-                        borderColor: 'var(--tinta)',
-                      }
-                    : undefined
-                }
-              >
-                <span className="font-mono-ledger text-[12px] font-bold leading-none">
-                  {tagInfo.label}
-                </span>
-              </GameButton>
-            )}
-          </div>
-        </div>
-
-        {/* Employee ID Initials Box (single color, square 3px radius) */}
-        <div className="relative my-1">
-          <div
-            className="w-8 h-8 rounded-[3px] flex items-center justify-center font-mono-ledger font-bold text-[12px]"
-            style={{
-              backgroundColor: p.isAlive ? 'var(--hijau)' : 'var(--garis-malam)',
-              color: 'var(--putih)',
-              border: '2px solid var(--tinta)',
-            }}
-          >
-            {showRole && p.roleId !== 'hidden' ? (
-              <RoleEmblem roleId={p.roleId} className="w-5 h-5" />
-            ) : (
-              <span>{p.initials}</span>
-            )}
-          </div>
-          {isSelected && p.isAlive ? (
-            <span
-              className="absolute -bottom-1 -right-1 w-4 h-4 rounded-[3px] flex items-center justify-center"
-              style={{
-                backgroundColor: isLight ? 'var(--hijau)' : 'var(--kuning)',
-                color: isLight ? 'var(--putih)' : 'var(--tinta)',
-                border: '1px solid var(--tinta)',
-              }}
-              aria-label="Terpilih"
-            >
-              <Check className="w-3 h-3" />
-            </span>
-          ) : !showRole && p.isAlive ? (
-            <span
-              className="absolute -bottom-1 -right-1 w-4 h-4 rounded-[3px] flex items-center justify-center"
-              style={{
-                backgroundColor: isLight ? 'var(--kertas)' : 'var(--panel-malam)',
-                border: isLight ? '1px solid var(--tinta)' : '1px solid var(--garis-malam)',
-              }}
-            >
-              <Lock className="w-2.5 h-2.5" />
-            </span>
-          ) : null}
-          {p.votesReceived > 0 && p.isAlive && (
-            <span
-              className="absolute -top-1 -left-2 px-1 rounded-[3px] font-mono-ledger text-[12px] font-bold leading-none"
-              style={{
-                backgroundColor: 'var(--merah)',
-                color: 'var(--putih)',
-                border: '1px solid var(--tinta)',
-              }}
-              title={`${p.votesReceived} suara`}
-            >
-              {p.votesReceived}
-            </span>
-          )}
-        </div>
-
-        {/* Name */}
-        <div
-          className={`text-[12px] font-bold leading-tight truncate w-full ${
-            !p.isAlive ? 'line-through' : ''
-          }`}
-        >
-          {p.name.replace(' (Bot)', '')}
-          {isMe ? ' •' : ''}
-        </div>
-
-        {/* Status marks (shape + label, not color alone) */}
-        {isSuspended && (
-          <div
-            className="mt-1 px-1 rounded-[3px] font-mono-ledger text-[12px] font-bold inline-flex items-center gap-1 max-w-full"
-            style={{
-              backgroundColor: 'var(--kuning)',
-              color: 'var(--tinta)',
-              border: '1px solid var(--tinta)',
-            }}
-          >
-            <Ban className="w-3 h-3 shrink-0" />
-            <span className="truncate">SKORS</span>
-          </div>
-        )}
-        {isMyProtected && (
-          <div
-            className="mt-1 px-1 rounded-[3px] font-mono-ledger text-[12px] font-bold truncate max-w-full"
-            style={{ backgroundColor: 'var(--hijau)', color: 'var(--putih)' }}
-          >
-            LINDUNG
-          </div>
-        )}
-        {isMyTumbal && (
-          <div
-            className="mt-1 px-1 rounded-[3px] font-mono-ledger text-[12px] font-bold truncate max-w-full"
-            style={{ backgroundColor: 'var(--merah)', color: 'var(--putih)' }}
-          >
-            TUMBAL
-          </div>
-        )}
-        {isMyTaxGuess && (
-          <div
-            className="mt-1 px-1 rounded-[3px] font-mono-ledger text-[12px] font-bold truncate max-w-full"
-            style={{ backgroundColor: 'var(--kuning)', color: 'var(--tinta)' }}
-          >
-            TEBAKAN
-          </div>
-        )}
-
-        {/* Known role shortName */}
-        {showRole && pRole && !isSuspended && !isMyProtected && !isMyTumbal && !isMyTaxGuess && (
-          <div
-            className="text-[12px] font-mono-ledger font-semibold truncate w-full"
-            style={{
-              color:
-                pRole.faction === 'HITAM'
-                  ? isLight
-                    ? 'var(--merah)'
-                    : 'var(--teks-bahaya)'
-                  : isLight
-                  ? 'var(--hijau)'
-                  : 'var(--kuning)',
-            }}
-          >
-            {pRole.shortName}
-          </div>
-        )}
-
-        {/* Fired stamp */}
-        {!p.isAlive && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span
-              className="animate-stamp-slam audit-stamp text-[12px] px-1 py-0.5"
-              style={{
-                backgroundColor: 'var(--kertas)',
-                color: 'var(--merah)',
-              }}
-            >
-              DIPECAT
-            </span>
-          </div>
-        )}
-      </div>
-    );
-  };
-
   return (
     <section
       aria-label="Daftar Pemain"
-      className="relative z-10 shrink-0 px-2 sm:px-4 py-2 space-y-2"
+      className="relative z-10 shrink-0 px-1.5 sm:px-3 py-1"
       style={{
         backgroundColor: isLight ? 'var(--garis-kertas)' : 'var(--panel-malam)',
         borderBottom: isLight ? '2px solid var(--tinta)' : '2px solid var(--garis-malam)',
       }}
     >
-      {hintText && (
-        <div
-          className="text-[12px] font-semibold text-center leading-snug px-2 py-1 rounded-[3px]"
-          style={{
-            backgroundColor: isLight ? 'var(--kertas)' : 'var(--panel-malam)',
-            border: isLight ? '1px solid var(--tinta)' : '1px solid var(--garis-malam)',
-            color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
-          }}
-        >
-          {hintText}
-        </div>
-      )}
+      <div className="grid grid-cols-5 lg:grid-cols-10 gap-1 sm:gap-1.5">
+        {players.map((p) => {
+          const isMe = p.id === localPlayerId;
+          const selectable = canSelectPlayer(p);
+          const isSelected = selectedTargetId === p.id;
+          const visibleRoleId = getVisibleRoleForPlayer({
+            player: p,
+            localPlayerId,
+            humanRoleId,
+            phase,
+          });
+          const visibleRole = visibleRoleId ? ROLES[visibleRoleId] : null;
 
-      <div className={`relative grid gap-1 sm:gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
-        {topRow.map((p, i) => renderCard(p, i, i, topRow.length, true))}
-      </div>
+          const isMyTumbal =
+            humanRoleId === 'orang_dalam' && orangDalamTargetId === p.id && p.isAlive;
+          const isMyTaxGuess =
+            humanRoleId === 'petugas_pajak_independen' &&
+            independentTaxGuessId === p.id &&
+            p.isAlive;
+          const isMyProtected =
+            humanRoleId === 'kepala_gudang' && gudangProtectedId === p.id && p.isAlive;
+          const isSuspended = suspendedPlayerId === p.id && p.isAlive;
 
-      <div
-        className={`relative grid gap-1 sm:gap-2 ${
-          bottomRow.length === 3
-            ? 'grid-cols-3 max-w-[78%] mx-auto'
-            : bottomRow.length === 4
-            ? 'grid-cols-4'
-            : 'grid-cols-5'
-        }`}
-      >
-        {bottomRow.map((p, i) => renderCard(p, topCount + i, i, bottomRow.length, false))}
+          const bubble = activeBubbles[p.id];
+          const mentionedMeInBubble = Boolean(
+            bubble &&
+              p.isAlive &&
+              me &&
+              p.id !== localPlayerId &&
+              isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames)
+          );
+
+          const tag = suspectTags[p.id] ?? 'none';
+          const tagInfo = getTagDisplay(tag);
+          const showTagButton = p.isAlive && !isMe && phase !== 'GAME_OVER';
+
+          const cleanName = p.name.replace(' (Bot)', '');
+          // Never include role info in aria-label or title unless visibleRole is legitimately known
+          const tileLabel = visibleRole
+            ? `#${p.seat} ${cleanName}${isMe ? ' (Kamu)' : ''} - ${visibleRole.name}`
+            : `#${p.seat} ${cleanName}${isMe ? ' (Kamu)' : ''}`;
+
+          const cardBg = !p.isAlive
+            ? isLight
+              ? 'var(--garis-kertas)'
+              : 'var(--panel-malam)'
+            : isSelected
+            ? isLight
+              ? 'var(--kertas-aktif)'
+              : 'var(--malam-aktif)'
+            : isLight
+            ? 'var(--kertas)'
+            : 'var(--panel-malam)';
+
+          const cardBorderColor = !p.isAlive
+            ? isLight
+              ? 'var(--tinta-redup)'
+              : 'var(--garis-malam)'
+            : isSelected
+            ? isLight
+              ? 'var(--hijau)'
+              : 'var(--kuning)'
+            : mentionedMeInBubble
+            ? isLight
+              ? 'var(--sebut-garis)'
+              : 'var(--sebut-malam-garis)'
+            : isSuspended
+            ? 'var(--merah)'
+            : isMe
+            ? 'var(--kuning)'
+            : isLight
+            ? 'var(--tinta)'
+            : 'var(--garis-malam)';
+
+          const statusMark = isSuspended
+            ? { label: 'SKORS', bg: 'var(--kuning)', fg: 'var(--tinta)', icon: true }
+            : isMyProtected
+            ? { label: 'LINDUNG', bg: 'var(--hijau)', fg: 'var(--putih)', icon: false }
+            : isMyTumbal
+            ? { label: 'TUMBAL', bg: 'var(--merah)', fg: 'var(--putih)', icon: false }
+            : isMyTaxGuess
+            ? { label: 'TEBAKAN', bg: 'var(--kuning)', fg: 'var(--tinta)', icon: false }
+            : null;
+
+          return (
+            <div
+              key={p.id}
+              role="button"
+              tabIndex={selectable ? 0 : -1}
+              aria-disabled={!selectable}
+              aria-pressed={isSelected}
+              aria-label={tileLabel}
+              title={tileLabel}
+              onClick={() => {
+                if (!selectable) return;
+                soundEngine.playClick();
+                onSelectTarget(p.id);
+              }}
+              onKeyDown={(e) => {
+                if (selectable && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  soundEngine.playClick();
+                  onSelectTarget(p.id);
+                }
+              }}
+              style={{
+                backgroundColor: cardBg,
+                borderColor: cardBorderColor,
+                borderStyle: !p.isAlive || isSuspended ? 'dashed' : 'solid',
+                borderWidth: '2px',
+                color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
+                opacity: p.isAlive ? 1 : 0.68,
+              }}
+              className={`relative rounded-[3px] p-0.5 flex flex-col items-center text-center select-none min-h-[58px] ${
+                selectable ? 'cursor-pointer' : 'cursor-default'
+              } ${isLight ? 'ui-focus' : 'ui-focus-dark'}`}
+            >
+              {/* Compact square avatar box with overlaid badges */}
+              <div
+                className="relative w-[42px] h-[42px] sm:w-12 sm:h-12 rounded-[2px] overflow-hidden shrink-0"
+                style={{
+                  border: isLight ? '1px solid var(--tinta)' : '1px solid var(--garis-malam)',
+                }}
+              >
+                {visibleRoleId ? (
+                  <RoleAvatar
+                    roleId={visibleRoleId}
+                    variant="icon"
+                    alt={visibleRole?.name}
+                    className={`w-full h-full ${!p.isAlive ? 'grayscale' : ''}`}
+                  />
+                ) : (
+                  <MysteryAvatar seat={p.seat} isLight={isLight} className="w-full h-full" />
+                )}
+
+                {/* Seat number top-left */}
+                <span
+                  className="absolute top-0 left-0 px-1 py-[1px] font-mono-ledger text-[10px] font-bold leading-none rounded-br-[2px]"
+                  style={{
+                    backgroundColor: isSelected
+                      ? isLight
+                        ? 'var(--hijau)'
+                        : 'var(--kuning)'
+                      : 'rgba(22, 33, 28, 0.84)',
+                    color: isSelected
+                      ? isLight
+                        ? 'var(--putih)'
+                        : 'var(--tinta)'
+                      : 'var(--putih)',
+                  }}
+                >
+                  {p.seat}
+                </span>
+
+                {/* Vote count bottom-left */}
+                {p.votesReceived > 0 && p.isAlive && (
+                  <span
+                    className="absolute bottom-0 left-0 px-1 py-[1px] font-mono-ledger text-[10px] font-bold leading-none rounded-tr-[2px]"
+                    style={{
+                      backgroundColor: 'var(--merah)',
+                      color: 'var(--putih)',
+                    }}
+                    title={`${p.votesReceived} suara`}
+                  >
+                    {p.votesReceived}
+                  </span>
+                )}
+
+                {/* Selected checkmark or compact talking indicator bottom-right */}
+                {isSelected && p.isAlive ? (
+                  <span
+                    className="absolute bottom-0 right-0 w-4 h-4 flex items-center justify-center rounded-tl-[2px]"
+                    style={{
+                      backgroundColor: isLight ? 'var(--hijau)' : 'var(--kuning)',
+                      color: isLight ? 'var(--putih)' : 'var(--tinta)',
+                    }}
+                    aria-label="Terpilih"
+                  >
+                    <Check className="w-3 h-3" />
+                  </span>
+                ) : bubble && p.isAlive ? (
+                  <span
+                    className="absolute bottom-0 right-0 w-4 h-4 flex items-center justify-center rounded-tl-[2px]"
+                    style={{
+                      backgroundColor: mentionedMeInBubble
+                        ? isLight
+                          ? 'var(--sebut-garis)'
+                          : 'var(--sebut-malam-garis)'
+                        : isLight
+                        ? 'var(--kertas)'
+                        : 'var(--panel-malam)',
+                      color: mentionedMeInBubble
+                        ? 'var(--putih)'
+                        : isLight
+                        ? 'var(--tinta)'
+                        : 'var(--kuning)',
+                      borderTop: `1px solid ${
+                        mentionedMeInBubble ? 'var(--sebut-garis)' : 'var(--tinta)'
+                      }`,
+                      borderLeft: `1px solid ${
+                        mentionedMeInBubble ? 'var(--sebut-garis)' : 'var(--tinta)'
+                      }`,
+                    }}
+                    aria-label="Sedang bicara"
+                    title="Sedang bicara"
+                  >
+                    <MessageSquare className="w-2.5 h-2.5" />
+                  </span>
+                ) : null}
+
+                {/* Status mark strip along bottom of avatar (zero extra height) */}
+                {statusMark && (
+                  <div
+                    className="absolute inset-x-0 bottom-0 px-0.5 py-[1px] font-mono-ledger text-[9px] font-bold leading-none flex items-center justify-center gap-0.5"
+                    style={{
+                      backgroundColor: statusMark.bg,
+                      color: statusMark.fg,
+                    }}
+                  >
+                    {statusMark.icon && <Ban className="w-2.5 h-2.5 shrink-0" />}
+                    <span className="truncate">{statusMark.label}</span>
+                  </div>
+                )}
+
+                {/* Fired stamp */}
+                {!p.isAlive && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/25">
+                    <span
+                      className="animate-stamp-slam audit-stamp text-[9px] px-0.5 py-0 leading-tight"
+                      style={{
+                        backgroundColor: 'var(--kertas)',
+                        color: 'var(--merah)',
+                      }}
+                    >
+                      DIPECAT
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Suspect note button pinned to tile top-right */}
+              {showTagButton && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    soundEngine.playClick();
+                    onCycleSuspectTag(p.id);
+                  }}
+                  title={tagInfo.title}
+                  aria-label={tagInfo.title}
+                  className="absolute -top-0.5 -right-0.5 w-5 h-5 flex items-center justify-center rounded-[2px] font-mono-ledger text-[11px] font-bold leading-none cursor-pointer z-10"
+                  style={{
+                    backgroundColor:
+                      tag !== 'none'
+                        ? tagInfo.bg
+                        : isLight
+                        ? 'var(--kertas)'
+                        : 'var(--panel-malam)',
+                    color:
+                      tag !== 'none'
+                        ? tagInfo.fg
+                        : isLight
+                        ? 'var(--tinta-redup)'
+                        : 'var(--teks-malam-redup)',
+                    border: isLight ? '1px solid var(--tinta)' : '1px solid var(--garis-malam)',
+                  }}
+                >
+                  {tagInfo.label}
+                </button>
+              )}
+
+              {/* Tiny name label */}
+              <div
+                className={`text-[10px] sm:text-[11px] font-bold leading-tight truncate w-full mt-0.5 px-0.5 ${
+                  !p.isAlive ? 'line-through' : ''
+                }`}
+              >
+                {cleanName}
+                {isMe ? '•' : ''}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

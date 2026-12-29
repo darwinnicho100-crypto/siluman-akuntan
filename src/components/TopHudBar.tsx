@@ -105,14 +105,14 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
         color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
       }}
     >
-      <div className="px-2 sm:px-4 py-1 flex items-center justify-between gap-2 overflow-hidden">
+      <div className="px-1.5 sm:px-3 py-0.5 flex items-center justify-between gap-1.5 overflow-hidden">
         {/* Left: Role Drawer + Phase */}
         <div className="flex items-center gap-2 shrink-0">
           <GameButton
             variant="ikon"
             theme={theme}
             onClick={onOpenMobileCodex}
-            className="lg:hidden"
+            className="lg:hidden !min-h-[38px] !min-w-[38px] !p-1.5"
             aria-label="Daftar Peran"
           >
             <Menu className="w-4 h-4" />
@@ -230,7 +230,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             title="Sisa Kas Kantor"
           >
             <span className="text-[12px] hidden sm:inline">KAS Rp</span>
-            <span className="text-[20px] leading-none whitespace-nowrap">
+            <span className="text-[16px] sm:text-[18px] leading-none whitespace-nowrap">
               {cash}
             </span>
             <span className="text-[12px] leading-none">Jt</span>
@@ -246,6 +246,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               onClick={onOpenGlossary}
               title="Kamus Audit (Mode Pro)"
               aria-label="Kamus Audit"
+              className="!min-h-[38px] !min-w-[38px] !p-1.5"
             >
               <BookOpen className="w-4 h-4" />
             </GameButton>
@@ -256,6 +257,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             onClick={onToggleMute}
             title={muted ? 'Suara Mati' : 'Suara Aktif'}
             aria-label="Suara"
+            className="!min-h-[38px] !min-w-[38px] !p-1.5"
           >
             {muted ? (
               <VolumeX
