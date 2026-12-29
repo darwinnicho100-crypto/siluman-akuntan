@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getActiveRoleIds, ROLES } from '../data/roles';
+import { getActiveRoleIds, getRoleSummary, ROLES } from '../data/roles';
 import { RoleId } from '../types/game';
 import { RoleEmblem } from './BrandIcons';
 
@@ -20,6 +20,7 @@ export const RoleStrip: React.FC<RoleStripProps> = ({
 }) => {
   const [inspectedRoleId, setInspectedRoleId] = useState<RoleId | null>(null);
   const activeRoleIds = getActiveRoleIds(expansionEnabled, playerCount);
+  const hasFramerInMatch = activeRoleIds.includes('pemalsu_ttd');
   const inspected = inspectedRoleId ? ROLES[inspectedRoleId] : null;
 
   return (
@@ -63,7 +64,7 @@ export const RoleStrip: React.FC<RoleStripProps> = ({
                     : 'ring-1 ring-amber-400 border-amber-500'
                   : ''
               } ${isSelected ? 'ring-2 ring-sky-500' : ''}`}
-              title={`${role.name}: ${role.summary}`}
+              title={`${role.name}: ${getRoleSummary(role.id, hasFramerInMatch)}`}
             >
               <RoleEmblem roleId={roleId} className="w-4 h-4 shrink-0" />
               <span
@@ -90,7 +91,7 @@ export const RoleStrip: React.FC<RoleStripProps> = ({
         >
           <RoleEmblem roleId={inspected.id} className="w-4 h-4 shrink-0" />
           <span className="min-w-0 flex-1 whitespace-normal break-words leading-snug">
-            <strong>{inspected.name}</strong> ({inspected.abilityName}): {inspected.summary}
+            <strong>{inspected.name}</strong> ({inspected.abilityName}): {getRoleSummary(inspected.id, hasFramerInMatch)}
           </span>
         </button>
       )}

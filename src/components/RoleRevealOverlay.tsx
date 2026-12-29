@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, Users } from 'lucide-react';
-import { ROLES } from '../data/roles';
+import { getRoleSummary, ROLES } from '../data/roles';
 import { Player, RoleId } from '../types/game';
 import { soundEngine } from '../utils/sound';
 import { RoleEmblem } from './BrandIcons';
@@ -8,12 +8,14 @@ import { RoleEmblem } from './BrandIcons';
 interface RoleRevealOverlayProps {
   roleId: RoleId;
   partners?: Player[];
+  hasFramerInMatch?: boolean;
   onStart: () => void;
 }
 
 export const RoleRevealOverlay: React.FC<RoleRevealOverlayProps> = ({
   roleId,
   partners = [],
+  hasFramerInMatch = false,
   onStart,
 }) => {
   const role = ROLES[roleId];
@@ -76,7 +78,7 @@ export const RoleRevealOverlay: React.FC<RoleRevealOverlayProps> = ({
             Skill: {role.abilityName}
           </div>
           <p className="text-sm sm:text-base font-medium text-white/95 leading-snug max-w-xs mx-auto">
-            {role.summary}
+            {getRoleSummary(role.id, hasFramerInMatch)}
           </p>
         </div>
 

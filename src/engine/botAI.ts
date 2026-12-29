@@ -5,6 +5,8 @@ import {
   GameState,
   NightActionSubmission,
   Player,
+  RoleDefinition,
+  RoleId,
   StreamItem,
 } from '../types/game';
 
@@ -14,15 +16,23 @@ function pickRandom<T>(items: T[], rng: RngFn): T {
   return items[Math.floor(rng() * items.length)];
 }
 
+function roleOf(p: Player): RoleDefinition {
+  if (p.roleId === 'hidden') {
+    throw new Error(`Cannot resolve hidden role for player ${p.id}`);
+  }
+  return ROLES[p.roleId];
+}
+
 export function generateBotNightAction(
   bot: Player,
   state: GameState,
   rng: RngFn = Math.random
 ): NightActionSubmission {
+  const botRoleId = bot.roleId as RoleId;
   const aliveOthers = state.players.filter((p) => p.isAlive && p.id !== bot.id);
-  const role = ROLES[bot.roleId];
+  const role = roleOf(bot);
 
-  if (bot.roleId === 'dalang_fraud') {
+  if (botRoleId === 'dalang_fraud') {
     const usedSchemes = new Set(
       Object.values(state.nightActionsHistory)
         .flat()
@@ -32,43 +42,41 @@ export function generateBotNightAction(
     const unused = FRAUD_SCHEME_LIST.filter((s) => !usedSchemes.has(s.id));
     const pool = unused.length > 0 ? unused : FRAUD_SCHEME_LIST;
     const chosen = pickRandom(pool, rng);
-    return { actorId: bot.id, roleId: bot.roleId, fraudSchemeId: chosen.id };
+    return { actorId: bot.id, roleId: botRoleId, fraudSchemeId: chosen.id };
   }
 
-  if (bot.roleId === 'orang_dalam') {
-    const prev = state.players.find((p) => p.id === state.orangDalamTargetId && p.isAlive);
-    if (prev && prev.id !== bot.id) {
-      return { actorId: bot.id, roleId: bot.roleId, targetId: prev.id };
+  if (botRoleId === 'orang_dalam') {
+    const nonBlackOthers = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
+    const prev = nonBlackOthers.find((p) => p.id === state.orangDalamTargetId);
+    if (prev) {
+      return { actorId: bot.id, roleId: botRoleId, targetId: prev.id };
     }
-    const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
-    const target = whiteTargets.length > 0 ? pickRandom(whiteTargets, rng) : pickRandom(aliveOthers, rng);
-    return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
+    const whiteTargets = nonBlackOthers.filter((p) => roleOf(p).faction === 'PUTIH');
+    const pool = whiteTargets.length > 0 ? whiteTargets : nonBlackOthers;
+    const target = pool.length > 0 ? pickRandom(pool, rng) : undefined;
+    return { actorId: bot.id, roleId: botRoleId, targetId: target?.id };
   }
 
-  if (bot.roleId === 'pemalsu_ttd') {
-    const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
-    const target = whiteTargets.length > 0 ? pickRandom(whiteTargets, rng) : pickRandom(aliveOthers, rng);
-    return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
+  if (botRoleId === 'pemalsu_ttd') {
+    const whiteTargets = aliveOthers.filter((p) => roleOf(p).faction === 'PUTIH');
+    const nonBlackOthers = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
+    const pool = whiteTargets.length > 0 ? whiteTargets : nonBlackOthers.length > 0 ? nonBlackOthers : aliveOthers;
+    const target = pool.length > 0 ? pickRandom(pool, rng) : undefined;
+    return { actorId: bot.id, roleId: botRoleId, targetId: target?.id };
   }
 
-  if (bot.roleId === 'makelar_faktur') {
-    const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
-    const target = whiteTargets.length > 0 ? pickRandom(whiteTargets, rng) : pickRandom(aliveOthers, rng);
-    return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
-  }
-
-  if (bot.roleId === 'kasir_utama') {
+  if (botRoleId === 'kasir_utama') {
     const suspMap = state.botSuspicion[bot.id] ?? {};
     const aliveAll = state.players.filter((p) => p.isAlive);
     const sortedBySusp = [...aliveOthers].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
     const topSuspect = sortedBySusp[0];
     if (topSuspect && (suspMap[topSuspect.id] ?? 0) >= 2.0 && rng() < 0.65) {
-      return { actorId: bot.id, roleId: bot.roleId, targetId: topSuspect.id };
+      return { actorId: bot.id, roleId: botRoleId, targetId: topSuspect.id };
     }
     const lowSuspPool = aliveAll.filter((p) => (suspMap[p.id] ?? 0) <= 0.5);
     const pool = lowSuspPool.length > 0 ? lowSuspPool : aliveAll;
     const target = pickRandom(pool, rng);
-    return { actorId: bot.id, roleId: bot.roleId, targetId: target?.id };
+    return { actorId: bot.id, roleId: botRoleId, targetId: target?.id };
   }
 
   if (role.needsNightTarget && aliveOthers.length > 0) {
@@ -76,10 +84,10 @@ export function generateBotNightAction(
     const sorted = [...aliveOthers].sort((a, b) => (suspMap[b.id] ?? 0) - (suspMap[a.id] ?? 0));
     const topPool = sorted.slice(0, Math.min(3, sorted.length));
     const target = pickRandom(topPool, rng);
-    return { actorId: bot.id, roleId: bot.roleId, targetId: target.id };
+    return { actorId: bot.id, roleId: botRoleId, targetId: target.id };
   }
 
-  return { actorId: bot.id, roleId: bot.roleId };
+  return { actorId: bot.id, roleId: botRoleId };
 }
 
 export function chooseSyndicateFallbackScheme(
@@ -134,6 +142,9 @@ export function generateBotDayMessages(
   const chain = memo.divisionChain;
   const schemeName = memo.scheme.name;
   const framedLead = memo.framedLeadPlayerName;
+  const framerActedToday = Boolean(
+    state.nightActionsHistory[state.day]?.some((a) => a.roleId === 'pemalsu_ttd')
+  );
   const nowStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
   const shuffled = [...aliveBots].sort(() => rng() - 0.5);
@@ -142,7 +153,7 @@ export function generateBotDayMessages(
 
   for (let i = 0; i < speakers.length; i++) {
     const bot = speakers[i];
-    const role = ROLES[bot.roleId];
+    const role = roleOf(bot);
     const report = state.privateReports.find((r) => r.day === state.day && r.recipientId === bot.id);
     const aliveOthers = state.players.filter((p) => p.isAlive && p.id !== bot.id);
     const suspMap = state.botSuspicion[bot.id] ?? {};
@@ -151,7 +162,7 @@ export function generateBotDayMessages(
     let body = '';
 
     if (role.faction === 'HITAM') {
-      const whiteOthers = aliveOthers.filter((p) => ROLES[p.roleId].faction === 'PUTIH');
+      const whiteOthers = aliveOthers.filter((p) => roleOf(p).faction === 'PUTIH');
       const scapegoat =
         (framedLead && whiteOthers.find((p) => p.name === framedLead)) ||
         (whiteOthers.length > 0 ? pickRandom(whiteOthers, rng) : topSuspect);
@@ -184,24 +195,22 @@ export function generateBotDayMessages(
         body = isSelf
           ? 'Semalam aku kunci otorisasi transaksiku sendiri dan fitnah ke aku gagal. Aku aman!'
           : `Semalam aku kunci otorisasi transaksi ${lockedName} dan fitnah ke dia gagal. ${lockedName} aman!`;
-      } else if (report?.isCensored) {
-        body = 'Laporanku semalam diacak! Hati-hati waktu voting ya.';
       } else {
         body = isSelf
           ? 'Semalam aku kunci otorisasi transaksiku sendiri, aman.'
           : `Semalam aku kunci otorisasi transaksi ${lockedName}, aman.`;
       }
     } else {
-      if (report && !report.isCensored && report.isSuspiciousResult && report.targetName) {
+      if (report && report.isSuspiciousResult && report.targetName) {
         const tName = report.targetName.replace(' (Bot)', '');
-        body = `Hasil ${role.abilityName} semalam: ${tName} mencurigakan! (Hati-hati bisa kena fitnah, tapi coba jelasin ${tName})`;
-      } else if (report && !report.isCensored && report.targetName) {
+        body = framerActedToday
+          ? `Hasil ${role.abilityName} semalam: ${tName} mencurigakan! (Hati-hati bisa kena fitnah, tapi coba jelasin ${tName})`
+          : `Hasil ${role.abilityName} semalam: ${tName} KORUPTOR! Coba jelasin ${tName}.`;
+      } else if (report && report.targetName) {
         const tName = report.targetName.replace(' (Bot)', '');
-        body = framedLead
+        body = framedLead && framerActedToday
           ? `Hasil ${role.abilityName} semalam: ${tName} bersih. Soal ${framedLead.replace(' (Bot)', '')}, hati-hati kena fitnah!`
           : `Hasil ${role.abilityName} semalam: ${tName} bersih.`;
-      } else if (report?.isCensored) {
-        body = 'Laporanku semalam diacak, tidak bisa kubaca.';
       } else {
         body = isPro
           ? `Cek rantai ${chain.join(', ')} pagi ini. Jangan sampai salah pecat.`
@@ -234,11 +243,11 @@ export function chooseBotVote(
   const aliveOthers = state.players.filter((p) => p.isAlive && p.id !== bot.id);
   if (aliveOthers.length === 0) return 'ABSTAIN';
 
-  const role = ROLES[bot.roleId];
+  const role = roleOf(bot);
   const suspMap = state.botSuspicion[bot.id] ?? {};
 
   if (role.faction === 'HITAM') {
-    const whiteTargets = aliveOthers.filter((p) => ROLES[p.roleId].faction !== 'HITAM');
+    const whiteTargets = aliveOthers.filter((p) => roleOf(p).faction !== 'HITAM');
     if (whiteTargets.length === 0) return 'ABSTAIN';
     const framed = whiteTargets.find((p) => p.isFramedTonight);
     if (framed && rng() < 0.85) return framed.id;

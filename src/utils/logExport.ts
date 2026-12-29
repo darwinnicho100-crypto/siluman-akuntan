@@ -23,10 +23,10 @@ export function buildMatchLogText(state: GameState): string {
   lines.push('');
   lines.push('--- DAFTAR PEMAIN & PERAN ---');
   for (const p of state.players) {
-    const role = ROLES[p.roleId];
+    const roleName = p.roleId === 'hidden' ? 'Tersembunyi' : `${ROLES[p.roleId].name} [${ROLES[p.roleId].faction}]`;
     const status = p.isAlive ? 'AKTIF' : `DIPECAT Hari ${p.firedOnDay ?? '-'}`;
-    const tag = p.isHuman ? ' (KAMU)' : ' (BOT)';
-    lines.push(`#${p.seat} ${p.name}${tag} — ${role.name} [${role.faction}] | Status: ${status}`);
+    const tag = p.id === state.humanPlayerId ? ' (KAMU)' : p.isHuman ? ' (PEMAIN)' : ' (BOT)';
+    lines.push(`#${p.seat} ${p.name}${tag} — ${roleName} | Status: ${status}`);
   }
   lines.push('');
   lines.push('--- KRONOLOGI ---');

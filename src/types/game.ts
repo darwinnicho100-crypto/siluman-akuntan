@@ -15,9 +15,10 @@ export type RoleId =
   | 'dalang_fraud'
   | 'orang_dalam'
   | 'pemalsu_ttd'
-  | 'makelar_faktur'
   | 'konsultan_eksternal'
   | 'petugas_pajak_independen';
+
+export type VisibleRoleId = RoleId | 'hidden';
 
 export type FraudSchemeId =
   | 'karyawan_hantu'
@@ -66,7 +67,7 @@ export interface Player {
   name: string;
   initials: string;
   avatarColor: string;
-  roleId: RoleId;
+  roleId: VisibleRoleId;
   isHuman: boolean;
   peerId?: string;
   isAlive: boolean;
@@ -74,7 +75,6 @@ export interface Player {
   votesReceived: number;
   isFramedTonight?: boolean;
   isProtectedTonight?: boolean;
-  isCensoredToday?: boolean;
 }
 
 export interface NightActionSubmission {
@@ -106,7 +106,6 @@ export interface PrivateReport {
   body: string;
   isSuspiciousResult?: boolean;
   isDualControl?: boolean;
-  isCensored?: boolean;
   targetId?: string;
   targetName?: string;
 }
@@ -178,7 +177,12 @@ export interface GameState {
   isMultiplayer?: boolean;
   roomCode?: string;
   hrdSidakUsed: boolean;
-  dayCountdownEndAt?: number | null;
+  /** Remaining seconds for current timed phase (synced relative to receiver clock, not host clock) */
+  phaseRemainingSec?: number | null;
+  /** Total duration in seconds of the current timed phase */
+  phaseTotalSec?: number | null;
+  /** Sequence counter incremented on each host timer reset/sync so clients re-anchor local countdown */
+  phaseTimerSeq?: number;
   readyToVoteIds: string[];
   selectedTargetId: string | null;
   selectedFraudSchemeId: FraudSchemeId | null;

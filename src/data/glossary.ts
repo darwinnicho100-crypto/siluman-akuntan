@@ -9,31 +9,31 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
     term: 'WTP (Wajar Tanpa Pengecualian)',
     category: 'Opini SA 700',
     definition:
-      'Opini audit terbaik. Laporan keuangan disajikan wajar dalam semua hal yang material. Opini hanya turun jika Komite Audit salah mem-PHK pegawai Tim Putih yang jujur.',
+      'Opini audit terbaik. Laporan keuangan disajikan wajar dalam semua hal yang material. Opini hanya turun jika Komite Audit salah memecat pegawai Tim Putih yang jujur.',
   },
   {
     term: 'WDP (Wajar Dengan Pengecualian)',
     category: 'Opini SA 705',
     definition:
-      'Terdapat penyimpangan material namun belum pervasif. Peringatan tahap pertama akibat salah PHK pada Sidang Komite Audit.',
+      'Terdapat penyimpangan material namun belum pervasif. Peringatan tahap pertama akibat salah memecat pada Sidang Komite Audit.',
   },
   {
     term: 'TW (Tidak Wajar / Adverse)',
     category: 'Opini SA 705',
     definition:
-      'Salah saji dinilai material sekaligus pervasif. Kondisi kritis — satu kesalahan PHK lagi akan menjatuhkan opini ke TMP dan memenangkan Sindikat Gelap.',
+      'Salah saji dinilai material sekaligus pervasif. Kondisi kritis — satu kesalahan memecat lagi akan menjatuhkan opini ke TMP dan memenangkan Tim Koruptor.',
   },
   {
     term: 'TMP (Tidak Menyatakan Pendapat / Disclaimer)',
     category: 'Opini SA 705',
     definition:
-      'Krisis tata kelola dan gagal audit total karena bukti tidak memadai/pervasif. Jika opini jatuh ke TMP atau Kas menyentuh Rp 0 Jt, Sindikat Gelap langsung menang.',
+      'Krisis tata kelola dan gagal audit total karena bukti tidak memadai/pervasif. Jika opini jatuh ke TMP atau Kas menyentuh Rp 0 Jt, Tim Koruptor langsung menang.',
   },
   {
     term: 'Dual Control (Pengendalian Ganda)',
     category: 'Pengendalian Internal',
     definition:
-      'Mekanisme otorisasi dua lapis milik Kasir Utama. Menggagalkan jebakan Stempel Palsu pada target dan memblokir 50% dana fraud bila tepat mengunci Dalang Fraud.',
+      'Mekanisme otorisasi dua lapis milik Kasir. Memblokir 50% dana fraud bila tepat mengunci Bos Koruptor, dan membatalkan fitnah bila Tukang Fitnah ikut bermain.',
   },
   {
     term: 'Vouching (Uji Bukti Transaksi)',
@@ -57,12 +57,12 @@ export const AUDIT_GLOSSARY: GlossaryTerm[] = [
     term: 'Sidang Komite Audit',
     category: 'Tata Kelola',
     definition:
-      'Forum pengambilan keputusan PHK bersama. Jika suara seimbang (seri) atau mayoritas abstain (>50%), tidak ada pegawai yang di-PHK dan Opini Audit tetap aman.',
+      'Forum pengambilan keputusan pecat bersama. Jika suara seimbang (seri) atau mayoritas abstain (>50%), tidak ada pegawai yang dipecat dan Opini Audit tetap aman.',
   },
   {
-    term: 'Stempel Palsu (Framing)',
-    category: 'Modus Sindikat',
+    term: 'Tanda Tangan Palsu (Fitnah)',
+    category: 'Modus Tim Koruptor',
     definition:
-      'Paraf tiruan dari Pemalsu Tanda Tangan yang memunculkan jejak mencurigakan di Memo Audit Pagi sekaligus mengecoh pemeriksaan malam, kecuali dicegah Dual Control Kasir.',
+      'Paraf tiruan dari Tukang Fitnah yang memunculkan jejak mencurigakan di Memo Audit Pagi sekaligus mengecoh pemeriksaan malam, kecuali dibatalkan Dual Control Kasir.',
   },
 ];

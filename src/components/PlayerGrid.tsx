@@ -18,6 +18,8 @@ interface PlayerGridProps {
   phase: GamePhase;
   isLight: boolean;
   selectedTargetId: string | null;
+  orangDalamTargetId?: string | null;
+  independentTaxGuessId?: string | null;
   lockedAction?: boolean;
   activeBubbles: Record<string, SpeechBubbleData>;
   suspectTags: Record<string, SuspectTag>;
@@ -69,6 +71,8 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
   phase,
   isLight,
   selectedTargetId,
+  orangDalamTargetId = null,
+  independentTaxGuessId = null,
   lockedAction = false,
   activeBubbles,
   suspectTags,
@@ -78,6 +82,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
   const myRole = ROLES[humanRoleId];
   const humanFaction = myRole.faction;
   const me = players.find((p) => p.id === localPlayerId);
+  const allPlayerNames = players.map((p) => p.name);
   const topCount = players.length <= 7 ? 4 : Math.ceil(players.length / 2);
   const topRow = players.slice(0, topCount);
   const bottomRow = players.slice(topCount);
@@ -89,6 +94,10 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
     if (phase === 'NIGHT') {
       if (!myRole.needsNightTarget) return false;
       if (humanRoleId !== 'kasir_utama' && isMe) return false;
+      // H6: Orang Dalam cannot mark any Koruptor teammate
+      if (humanRoleId === 'orang_dalam' && p.roleId !== 'hidden' && ROLES[p.roleId].faction === 'HITAM') {
+        return false;
+      }
       return true;
     }
     if (phase === 'DAY' || phase === 'VOTE') {
@@ -101,9 +110,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
   let hintText: string | null = null;
   if (me?.isAlive && !lockedAction) {
     if (phase === 'NIGHT') {
-      hintText = myRole.needsNightTarget
-        ? myRole.nightPrompt
-        : 'Tekan tombol merah di bawah untuk bobol kas.';
+      hintText = myRole.nightPrompt;
     } else if (phase === 'VOTE') {
       hintText = 'Tap 1 pemain untuk dipecat, lalu tekan PECAT.';
     } else if (phase === 'DAY') {
@@ -111,16 +118,22 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
     }
   }
 
-  const renderCard = (p: Player, idx: number) => {
+  const renderCard = (p: Player, idx: number, colIdx: number, rowLen: number) => {
     const isMe = p.id === localPlayerId;
     const selectable = canSelectPlayer(p);
     const isSelected = selectedTargetId === p.id;
-    const pRole = ROLES[p.roleId];
-    const showRole =
-      isMe ||
-      !p.isAlive ||
-      phase === 'GAME_OVER' ||
-      (humanFaction === 'HITAM' && pRole.faction === 'HITAM');
+    const pRole = p.roleId !== 'hidden' ? ROLES[p.roleId] : null;
+    const showRole = Boolean(
+      pRole &&
+        (isMe ||
+          !p.isAlive ||
+          phase === 'GAME_OVER' ||
+          (humanFaction === 'HITAM' && pRole.faction === 'HITAM'))
+    );
+    const isMyTumbal =
+      humanRoleId === 'orang_dalam' && orangDalamTargetId === p.id && p.isAlive;
+    const isMyTaxGuess =
+      humanRoleId === 'petugas_pajak_independen' && independentTaxGuessId === p.id && p.isAlive;
 
     const bubble = activeBubbles[p.id];
     const tag = suspectTags[p.id] ?? 'none';
@@ -164,21 +177,29 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
         }}
         className={`animate-card-in relative rounded-lg border p-1.5 sm:p-2 flex flex-col items-center text-center transition-all duration-200 select-none ${cardSurface}`}
       >
-        {/* Live Auto-Fading Speech Bubble (Wolvesville style) */}
+        {/* Live Auto-Fading Speech Bubble (Wolvesville style, edge-aware so #1/#5 never clip) */}
         {bubble && p.isAlive && (
           <div
             key={bubble.id}
-            className="animate-speech-pop pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-30 w-max max-w-[145px] sm:max-w-[175px]"
+            className={`animate-speech-pop pointer-events-none absolute -top-2 -translate-y-full z-30 w-max max-w-[145px] sm:max-w-[175px] ${
+              colIdx === 0
+                ? 'left-0'
+                : colIdx === rowLen - 1
+                ? 'right-0'
+                : 'left-1/2 -translate-x-1/2'
+            }`}
           >
             <div className={`px-2 py-1 rounded-lg shadow-lg text-[10px] leading-tight font-medium text-left break-words ${
-                me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name)
+                me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames)
                   ? 'bg-pink-100 text-slate-900 border border-pink-400 ring-2 ring-pink-300/80'
                   : 'bg-white text-slate-900 border border-slate-300'
               }`}>
               {bubble.text.length > 44 ? `${bubble.text.slice(0, 42)}…` : bubble.text}
             </div>
-            <div className={`w-2 h-2 border-r border-b rotate-45 mx-auto -mt-1 ${
-              me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name)
+            <div className={`w-2 h-2 border-r border-b rotate-45 -mt-1 ${
+              colIdx === 0 ? 'ml-4' : colIdx === rowLen - 1 ? 'ml-auto mr-4' : 'mx-auto'
+            } ${
+              me && p.id !== localPlayerId && isMentioningPlayer(bubble.text, me.seat, me.name, allPlayerNames)
                 ? 'bg-pink-100 border-pink-400'
                 : 'bg-white border-slate-300'
             }`} />
@@ -230,7 +251,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center font-mono-ledger font-bold text-xs text-white border border-black/15 shadow-inner"
             style={{ backgroundColor: p.isAlive ? p.avatarColor : '#475569' }}
           >
-            {showRole ? (
+            {showRole && p.roleId !== 'hidden' ? (
               <RoleEmblem roleId={p.roleId} className="w-5.5 h-5.5 sm:w-6 sm:h-6" />
             ) : (
               <span>{p.initials}</span>
@@ -257,8 +278,20 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
           {isMe && <span className="text-amber-500 ml-0.5">★</span>}
         </div>
 
+        {/* M1: Marked Tumbal / Tax Guess indicator */}
+        {isMyTumbal && (
+          <span className="mt-0.5 px-1.5 py-0.2 rounded bg-red-600/90 text-white font-mono-ledger text-[9px] font-bold tracking-wide">
+            TUMBAL
+          </span>
+        )}
+        {isMyTaxGuess && (
+          <span className="mt-0.5 px-1.5 py-0.2 rounded bg-violet-600/90 text-white font-mono-ledger text-[9px] font-bold tracking-wide">
+            TEBAKAN
+          </span>
+        )}
+
         {/* Role tag when visible */}
-        {showRole && (
+        {showRole && pRole && (
           <div
             className={`mt-0.5 text-[9px] font-mono-ledger font-bold truncate w-full ${
               pRole.faction === 'HITAM'
@@ -288,9 +321,9 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             </div>
             <div
               className="absolute bottom-1 right-1 w-5 h-5 rounded-full bg-slate-900 border border-white/80 flex items-center justify-center shadow"
-              title={`Peran asli: ${pRole.name}`}
+              title={`Peran asli: ${pRole?.name ?? 'Tersembunyi'}`}
             >
-              <RoleEmblem roleId={p.roleId} className="w-3.5 h-3.5" />
+              {p.roleId !== 'hidden' && <RoleEmblem roleId={p.roleId} className="w-3.5 h-3.5" />}
             </div>
           </>
         )}
@@ -309,7 +342,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
     >
       {hintText && (
         <div
-          className={`text-[10px] sm:text-[11px] font-heading font-semibold text-center truncate px-2 py-0.5 rounded ${
+          className={`text-[10px] sm:text-[11px] font-heading font-semibold text-center whitespace-normal break-words leading-snug px-2 py-0.5 rounded ${
             isLight
               ? 'bg-white/80 text-slate-700 border border-slate-200'
               : 'bg-indigo-950/50 text-indigo-200 border border-indigo-800/50'
@@ -320,7 +353,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
       )}
 
       <div className={`grid gap-1.5 sm:gap-2 ${topCount === 4 ? 'grid-cols-4' : 'grid-cols-5'}`}>
-        {topRow.map((p, i) => renderCard(p, i))}
+        {topRow.map((p, i) => renderCard(p, i, i, topRow.length))}
       </div>
 
       <div
@@ -332,7 +365,7 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             : 'grid-cols-5'
         }`}
       >
-        {bottomRow.map((p, i) => renderCard(p, topCount + i))}
+        {bottomRow.map((p, i) => renderCard(p, topCount + i, i, bottomRow.length))}
       </div>
     </section>
   );

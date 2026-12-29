@@ -155,7 +155,7 @@ export const GlossaryModal: React.FC<GlossaryModalProps> = ({ open, onClose }) =
                     {role.faction === 'PUTIH'
                       ? 'TIM PUTIH'
                       : role.faction === 'HITAM'
-                      ? 'SINDIKAT GELAP'
+                      ? 'TIM KORUPTOR'
                       : 'NETRAL SOLO'}
                   </span>
                 </div>

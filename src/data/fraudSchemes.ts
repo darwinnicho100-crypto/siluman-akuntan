@@ -66,7 +66,7 @@ export const EMERGENCY_SKIM_SCHEME: FraudScheme = {
   expensePost: 'Pos Biaya Lain-Lain (Darurat)',
   bankAccountDetail: 'Rekening Kas Kecil #0099 (Transfer Darurat 02:30 WIB)',
   divisionChain: ['Kasir', 'Auditor', 'HRD'],
-  headline: 'Tanpa Dalang Fraud, sisa sindikat hanya mampu menarik dana darurat Rp 100 Jt.',
+  headline: 'Tanpa Bos Koruptor, sisa koruptor hanya mampu menarik dana darurat Rp 100 Jt.',
   evidenceSnippet: 'Pencairan bernilai kecil dilakukan tergesa-gesa untuk menghapus jejak dokumen.',
 };
 

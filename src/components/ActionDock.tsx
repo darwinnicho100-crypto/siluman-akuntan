@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { FRAUD_SCHEME_LIST } from '../data/fraudSchemes';
 import { ROLES } from '../data/roles';
-import { FraudSchemeId, GameState } from '../types/game';
+import { FraudSchemeId, GameState, RoleId } from '../types/game';
 import { soundEngine } from '../utils/sound';
 
 interface ActionDockProps {
@@ -55,7 +55,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
 }) => {
   const [chatInput, setChatInput] = useState('');
   const human = state.players.find((p) => p.id === state.humanPlayerId)!;
-  const role = ROLES[human.roleId];
+  const role = ROLES[human.roleId as RoleId];
   const selectedTarget = state.players.find((p) => p.id === state.selectedTargetId);
   const canControlPhase = !isMultiplayer || isHost;
   const isPro = state.ruleMode === 'pro';
@@ -173,6 +173,22 @@ export const ActionDock: React.FC<ActionDockProps> = ({
             className="w-full py-2.5 rounded-md bg-red-700 hover:bg-red-600 disabled:bg-slate-800 disabled:text-slate-500 text-white font-heading font-bold text-xs tracking-wider cursor-pointer transition"
           >
             {selectedFraudSchemeId ? 'BOBOL KAS SEKARANG' : 'PILIH SKEMA CURANG'}
+          </button>
+        </footer>
+      );
+    }
+
+    // C1: Roles with no night target and no fraud scheme (e.g. Konsultan Licik) can pass immediately
+    if (!role.needsNightTarget) {
+      return (
+        <footer className={`${footerCls} p-2.5`}>
+          <button
+            type="button"
+            onClick={onSubmitNightAction}
+            className="w-full py-2.5 rounded-md bg-violet-600 hover:bg-violet-500 text-white font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+          >
+            <Moon className="w-4 h-4" />
+            <span>LANJUT KE PAGI</span>
           </button>
         </footer>
       );

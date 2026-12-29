@@ -166,14 +166,6 @@ export const RoleEmblem: React.FC<{ roleId: RoleId; className?: string }> = ({
           <path d="M5 22.5H23" stroke="#fca5a5" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
-    case 'makelar_faktur':
-      // Redacted / Censored Document
-      return (
-        <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
-          <rect x="5" y="4" width="18" height="20" rx="2" fill="#450a0a" stroke="#f87171" strokeWidth="2" />
-          <path d="M8.5 10H19.5M8.5 14.5H19.5M8.5 19H15" stroke="#ef4444" strokeWidth="2.6" strokeLinecap="round" />
-        </svg>
-      );
     case 'konsultan_eksternal':
       // Briefcase Escape
       return (

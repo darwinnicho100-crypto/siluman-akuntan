@@ -90,7 +90,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             Peran Semua Pemain
           </div>
           {state.players.map((p) => {
-            const role = ROLES[p.roleId];
+            const role = p.roleId === 'hidden' ? null : ROLES[p.roleId];
             const isMe = p.id === state.humanPlayerId;
             return (
               <div
@@ -107,14 +107,14 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <span
                     className={`font-mono-ledger text-[11px] font-bold ${
-                      role.faction === 'PUTIH'
+                      role?.faction === 'PUTIH'
                         ? 'text-emerald-400'
-                        : role.faction === 'HITAM'
+                        : role?.faction === 'HITAM'
                         ? 'text-red-400'
                         : 'text-violet-300'
                     }`}
                   >
-                    {role.name}
+                    {role?.name ?? 'Tersembunyi'}
                   </span>
                   <span
                     className={`text-[10px] font-mono-ledger px-1.5 py-0.5 rounded ${

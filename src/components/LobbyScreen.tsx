@@ -14,7 +14,7 @@ import {
   WifiOff,
   Wrench,
 } from 'lucide-react';
-import { getActiveRoleIds, ROLES } from '../data/roles';
+import { getActiveRoleIds, getRoleSummary, ROLES } from '../data/roles';
 import {
   generateRoomCode,
   getInviteLink,
@@ -43,6 +43,7 @@ interface LobbyScreenProps {
   isRoomHost: boolean;
   participants: RoomParticipant[];
   roomStatus: string | null;
+  roomError?: string | null;
   onJoinOrCreateRoom: (
     roomCode: string,
     playerName: string,
@@ -65,6 +66,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   activeRoomCode,
   isRoomHost,
   participants,
+  roomError,
   onJoinOrCreateRoom,
   onLeaveRoom,
   onStartMultiplayerMatch,
@@ -313,7 +315,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                       </div>
                     </div>
 
-                    {mpMessage && <div className="text-xs text-red-400">{mpMessage}</div>}
+                    {(mpMessage || roomError) && <div className="text-xs text-red-400 font-semibold">{mpMessage || roomError}</div>}
                   </div>
                 </>
               ) : (
@@ -462,7 +464,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                         {lockedRole.abilityName}
                       </div>
                       <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
-                        {lockedRole.summary}
+                        {getRoleSummary(lockedRole.id, activeRoleIds.includes('pemalsu_ttd'))}
                       </p>
                     </div>
                     <FactionEmblem faction={lockedRole.faction} className="w-5 h-5 shrink-0" />

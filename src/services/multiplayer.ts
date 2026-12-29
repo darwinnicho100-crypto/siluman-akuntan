@@ -1,24 +1,60 @@
 import { createClient, SupabaseClient, RealtimeChannel } from '@supabase/supabase-js';
+import { ROLES } from '../data/roles';
 import { GameState, NightActionSubmission, StreamItem } from '../types/game';
+import {
+  decryptJson,
+  deriveSharedAesKey,
+  EcdhIdentity,
+  encryptJson,
+  generateEcdhKeyPair,
+} from './crypto';
+
+export const MAX_ROOM_PLAYERS = 10;
 
 export interface RoomParticipant {
   id: string;
   name: string;
   isHost: boolean;
   joinedAt: string;
+  pubKeyJwk?: JsonWebKey;
 }
 
-export type MultiplayerEvent =
+/** Private events sent inside per-recipient AES-GCM encrypted envelopes */
+export type PrivateMultiplayerEvent =
   | { type: 'MATCH_START'; state: GameState }
   | { type: 'STATE_SYNC'; state: GameState }
-  | { type: 'NIGHT_ACTION_SUBMIT'; playerId: string; submission: NightActionSubmission }
+  | { type: 'NIGHT_ACTION_SUBMIT'; submission: NightActionSubmission }
+  | { type: 'HRD_SIDAK'; targetId: string }
+  | { type: 'READY_VOTE' }
+  | { type: 'VOTE_SUBMIT'; vote: string | 'ABSTAIN' }
+  | { type: 'CHAT_SUBMIT'; text: string };
+
+/** Authenticated private event delivered to app handler with verified sender peerId */
+export type AuthenticatedPrivateEvent = PrivateMultiplayerEvent & {
+  authenticatedFromPeerId: string;
+};
+
+/** Non-secret public room coordination events */
+export type PublicMultiplayerEvent =
   | { type: 'NIGHT_PROGRESS'; submittedCount: number; totalRequired: number }
-  | { type: 'CHAT_MSG'; item: StreamItem }
-  | { type: 'HRD_SIDAK'; actorId: string; targetId: string }
-  | { type: 'READY_VOTE'; playerId: string }
-  | { type: 'VOTE_SUBMIT'; playerId: string; vote: string | 'ABSTAIN' }
   | { type: 'VOTE_PROGRESS'; submittedCount: number; totalRequired: number }
-  | { type: 'RETURN_TO_LOBBY' };
+  | { type: 'CHAT_MSG'; item: StreamItem }
+  | { type: 'RETURN_TO_LOBBY' }
+  | { type: 'SYNC_REQUEST'; fromPeerId: string }
+  | { type: 'ROOM_FULL'; toPeerId: string };
+
+/** Wire format on Supabase Realtime broadcast */
+type WireBroadcastEvent =
+  | PublicMultiplayerEvent
+  | {
+      type: 'ENCRYPTED_ENVELOPE';
+      toPeerId: string;
+      fromPeerId: string;
+      iv: string;
+      ciphertext: string;
+    };
+
+export type IncomingMultiplayerEvent = PublicMultiplayerEvent | AuthenticatedPrivateEvent;
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -38,7 +74,9 @@ export function generateRoomCode(): string {
 
 export function getInviteLink(roomCode: string): string {
   if (typeof window === 'undefined') return `?room=${roomCode}`;
-  return `${window.location.origin}/?room=${encodeURIComponent(roomCode.toUpperCase())}`;
+  return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(
+    roomCode.toUpperCase()
+  )}`;
 }
 
 export function parseRoomCodeFromUrl(): string | null {
@@ -60,11 +98,92 @@ export function getOrCreatePeerId(): string {
   return fresh;
 }
 
-export function personalizeGameState(canonical: GameState, localPeerId: string): GameState {
-  const myPlayer = canonical.players.find((p) => p.peerId === localPeerId);
+/**
+ * C2 & C5: Produce a recipient-specific sanitized GameState.
+ * - Returns null if recipientPeerId is not a participant in the match (never leaks host state).
+ * - During active phases, hides roles of other alive non-teammate players ('hidden'),
+ *   strips private reports, private stream items, matchLog, nightActionsHistory, botSuspicion,
+ *   internal player flags, Orang Dalam's target (except to Orang Dalam), and Pemeriksa's guess
+ *   (except to Pemeriksa).
+ * - At GAME_OVER, reveals all roles & matchLog for the post-game summary.
+ */
+export function sanitizeStateForRecipient(
+  canonical: GameState,
+  recipientPeerId: string
+): GameState | null {
+  const me = canonical.players.find((p) => p.peerId === recipientPeerId);
+  if (!me || me.roleId === 'hidden') return null;
+
+  if (canonical.phase === 'GAME_OVER') {
+    return {
+      ...canonical,
+      humanPlayerId: me.id,
+      selectedTargetId: null,
+      selectedFraudSchemeId: null,
+      players: canonical.players.map((p) => ({
+        ...p,
+        isFramedTonight: undefined,
+        isProtectedTonight: undefined,
+      })),
+      privateReports: canonical.privateReports.filter((r) => r.recipientId === me.id),
+      stream: canonical.stream.filter(
+        (item) => !item.isPrivate || item.recipientId === me.id
+      ),
+      nightActionsHistory: {},
+      botSuspicion: {},
+    };
+  }
+
+  const myRole = ROLES[me.roleId];
+  const myFaction = myRole.faction;
+
+  const sanitizedPlayers = canonical.players.map((p) => {
+    const isMe = p.id === me.id;
+    const isTeammateKoruptor =
+      myFaction === 'HITAM' &&
+      p.roleId !== 'hidden' &&
+      ROLES[p.roleId].faction === 'HITAM';
+    const canSeeRole = isMe || !p.isAlive || isTeammateKoruptor;
+
+    return {
+      ...p,
+      roleId: canSeeRole ? p.roleId : ('hidden' as const),
+      isFramedTonight: undefined,
+      isProtectedTonight: undefined,
+    };
+  });
+
   return {
     ...canonical,
-    humanPlayerId: myPlayer ? myPlayer.id : canonical.humanPlayerId,
+    humanPlayerId: me.id,
+    selectedTargetId: null,
+    selectedFraudSchemeId: null,
+    players: sanitizedPlayers,
+    privateReports: canonical.privateReports.filter((r) => r.recipientId === me.id),
+    stream: canonical.stream.filter(
+      (item) => !item.isPrivate || item.recipientId === me.id
+    ),
+    matchLog: [],
+    nightActionsHistory: {},
+    botSuspicion: {},
+    orangDalamTargetId: me.roleId === 'orang_dalam' ? canonical.orangDalamTargetId : null,
+    independentTaxGuessId:
+      me.roleId === 'petugas_pajak_independen' ? canonical.independentTaxGuessId : null,
+  };
+}
+
+/**
+ * Safe personalization helper: never falls back to host's humanPlayerId if peerId is absent.
+ */
+export function personalizeGameState(
+  state: GameState,
+  localPeerId: string
+): GameState | null {
+  const myPlayer = state.players.find((p) => p.peerId === localPeerId);
+  if (!myPlayer) return null;
+  return {
+    ...state,
+    humanPlayerId: myPlayer.id,
     selectedTargetId: null,
     selectedFraudSchemeId: null,
   };
@@ -73,7 +192,11 @@ export function personalizeGameState(canonical: GameState, localPeerId: string):
 export class MultiplayerService {
   private client: SupabaseClient | null = null;
   private channel: RealtimeChannel | null = null;
-  private eventHandler: ((event: MultiplayerEvent) => void) | null = null;
+  private eventHandler: ((event: IncomingMultiplayerEvent) => void) | null = null;
+  private localPeerId: string | null = null;
+  private identity: EcdhIdentity | null = null;
+  private peerPubKeys = new Map<string, JsonWebKey>();
+  private sharedKeyCache = new Map<string, { jwkStr: string; key: CryptoKey }>();
 
   constructor() {
     if (isMultiplayerConfigured() && SUPABASE_URL && SUPABASE_ANON_KEY) {
@@ -85,15 +208,36 @@ export class MultiplayerService {
     }
   }
 
-  public setEventHandler(handler: ((event: MultiplayerEvent) => void) | null) {
+  public setEventHandler(handler: ((event: IncomingMultiplayerEvent) => void) | null) {
     this.eventHandler = handler;
+  }
+
+  public hasPeerKey(peerId: string): boolean {
+    return this.peerPubKeys.has(peerId);
+  }
+
+  private async getOrDeriveSharedKey(remotePeerId: string): Promise<CryptoKey | null> {
+    if (!this.identity) return null;
+    const jwk = this.peerPubKeys.get(remotePeerId);
+    if (!jwk) return null;
+    const jwkStr = JSON.stringify(jwk);
+    const cached = this.sharedKeyCache.get(remotePeerId);
+    if (cached && cached.jwkStr === jwkStr) return cached.key;
+    try {
+      const key = await deriveSharedAesKey(this.identity.privateKey, jwk);
+      this.sharedKeyCache.set(remotePeerId, { jwkStr, key });
+      return key;
+    } catch {
+      return null;
+    }
   }
 
   public joinRoom(
     roomCode: string,
     player: RoomParticipant,
-    onParticipantsChange: (participants: RoomParticipant[]) => void,
-    onStatusChange?: (status: string) => void
+    onParticipantsChange: (list: RoomParticipant[]) => void,
+    onStatusChange?: (status: string) => void,
+    onRoomFull?: () => void
   ): { ok: boolean; error?: string } {
     if (!this.client) {
       return {
@@ -104,12 +248,18 @@ export class MultiplayerService {
     }
 
     this.leaveRoom();
+    this.localPeerId = player.id;
     const normalized = roomCode.trim().toUpperCase();
     const channel = this.client.channel(`siluman-akuntan:${normalized}`, {
       config: {
         presence: { key: player.id },
         broadcast: { self: false },
       },
+    });
+
+    const identityPromise = generateEcdhKeyPair().then((id) => {
+      this.identity = id;
+      return id;
     });
 
     channel
@@ -124,17 +274,66 @@ export class MultiplayerService {
           if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
           return a.joinedAt.localeCompare(b.joinedAt);
         });
-        onParticipantsChange(list);
-      })
-      .on('broadcast', { event: 'game_event' }, ({ payload }) => {
-        if (this.eventHandler && payload && typeof payload === 'object') {
-          this.eventHandler(payload as MultiplayerEvent);
+
+        // C5: Enforce 10-player cap on join
+        const myIdx = list.findIndex((p) => p.id === player.id);
+        if (!player.isHost && myIdx >= MAX_ROOM_PLAYERS) {
+          this.leaveRoom();
+          onRoomFull?.();
+          return;
         }
+
+        // Update peer public keys from presence
+        for (const p of list) {
+          if (p.pubKeyJwk) {
+            this.peerPubKeys.set(p.id, p.pubKeyJwk);
+          }
+        }
+
+        onParticipantsChange(list.slice(0, MAX_ROOM_PLAYERS));
+      })
+      .on('broadcast', { event: 'game_event' }, async ({ payload }) => {
+        if (!this.eventHandler || !payload || typeof payload !== 'object') return;
+        const wire = payload as WireBroadcastEvent;
+
+        if (wire.type === 'ENCRYPTED_ENVELOPE') {
+          if (wire.toPeerId !== this.localPeerId) return;
+          const aesKey = await this.getOrDeriveSharedKey(wire.fromPeerId);
+          if (!aesKey) return;
+          try {
+            const decrypted = await decryptJson<PrivateMultiplayerEvent>(aesKey, {
+              iv: wire.iv,
+              ciphertext: wire.ciphertext,
+            });
+            this.eventHandler({
+              ...decrypted,
+              authenticatedFromPeerId: wire.fromPeerId,
+            });
+          } catch {
+            // Invalid tag / tampered / wrong key -> drop silently
+          }
+          return;
+        }
+
+        if (wire.type === 'ROOM_FULL') {
+          if (wire.toPeerId === this.localPeerId) {
+            this.leaveRoom();
+            onRoomFull?.();
+          }
+          return;
+        }
+
+        this.eventHandler(wire);
       })
       .subscribe(async (status) => {
         onStatusChange?.(status);
         if (status === 'SUBSCRIBED') {
-          await channel.track(player);
+          const id = await identityPromise;
+          if (this.channel !== channel) return;
+          await channel.track({
+            ...player,
+            pubKeyJwk: id.publicKeyJwk,
+          });
         }
       });
 
@@ -142,7 +341,30 @@ export class MultiplayerService {
     return { ok: true };
   }
 
-  public async sendEvent(event: MultiplayerEvent) {
+  public async sendEncryptedTo(
+    toPeerId: string,
+    event: PrivateMultiplayerEvent
+  ): Promise<boolean> {
+    if (!this.channel || !this.localPeerId) return false;
+    const aesKey = await this.getOrDeriveSharedKey(toPeerId);
+    if (!aesKey) return false;
+    const encrypted = await encryptJson(aesKey, event);
+    const wire: WireBroadcastEvent = {
+      type: 'ENCRYPTED_ENVELOPE',
+      toPeerId,
+      fromPeerId: this.localPeerId,
+      iv: encrypted.iv,
+      ciphertext: encrypted.ciphertext,
+    };
+    await this.channel.send({
+      type: 'broadcast',
+      event: 'game_event',
+      payload: wire,
+    });
+    return true;
+  }
+
+  public async sendPublicEvent(event: PublicMultiplayerEvent): Promise<void> {
     if (!this.channel) return;
     await this.channel.send({
       type: 'broadcast',
@@ -156,6 +378,10 @@ export class MultiplayerService {
       this.client.removeChannel(this.channel);
       this.channel = null;
     }
+    this.identity = null;
+    this.localPeerId = null;
+    this.peerPubKeys.clear();
+    this.sharedKeyCache.clear();
   }
 }
 

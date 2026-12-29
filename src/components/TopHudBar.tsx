@@ -133,7 +133,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
   }, [cash]);
 
   const info = getPhaseInfo(phase, isLight);
-  const showTimer = phase === 'DAY' && daySecondsLeft !== null;
+  const showTimer = (phase === 'DAY' || phase === 'NIGHT' || phase === 'VOTE') && daySecondsLeft !== null && dayTotalSeconds > 0;
   const pct = showTimer ? Math.max(0, Math.min(100, (daySecondsLeft / dayTotalSeconds) * 100)) : 0;
   const isUrgent = showTimer && daySecondsLeft <= 10;
 
@@ -191,7 +191,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
                   ? 'bg-amber-50 border-amber-300 text-amber-900'
                   : 'bg-amber-950/60 border-amber-600/70 text-amber-300'
               }`}
-              title="Sisa waktu diskusi"
+              title={phase === "DAY" ? "Sisa waktu diskusi" : phase === "NIGHT" ? "Batas waktu aksi malam" : "Batas waktu voting"}
             >
               <Clock className="hidden sm:block w-3 h-3 shrink-0" />
               <span className="whitespace-nowrap">{formatTimer(daySecondsLeft)}</span>

@@ -18,6 +18,7 @@ interface StreamPanelProps {
   localPlayerId: string;
   localPlayerSeat: number;
   localPlayerName: string;
+  allPlayerNames?: string[];
   humanRoleId: RoleId;
   phase: GamePhase;
   ruleMode: RuleMode;
@@ -29,6 +30,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
   localPlayerId,
   localPlayerSeat,
   localPlayerName,
+  allPlayerNames,
   humanRoleId,
   phase,
   ruleMode,
@@ -278,7 +280,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
           if (item.kind === 'CHAT') {
             const mentionedMe =
               item.senderId !== localPlayerId &&
-              isMentioningPlayer(item.body, localPlayerSeat, localPlayerName);
+              isMentioningPlayer(item.body, localPlayerSeat, localPlayerName, allPlayerNames);
             return (
               <div
                 key={item.id}

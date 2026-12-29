@@ -1,6 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
-import { getActiveRoleIds, ROLES } from '../data/roles';
+import { getActiveRoleIds, getRoleSummary, ROLES } from '../data/roles';
 import { RoleId } from '../types/game';
 import { FactionEmblem, RoleEmblem, SilumanLogo } from './BrandIcons';
 
@@ -24,6 +24,7 @@ export const RoleCodexSidebar: React.FC<RoleCodexSidebarProps> = ({
   onCloseMobile,
 }) => {
   const activeRoleIds = getActiveRoleIds(expansionEnabled, playerCount);
+  const hasFramerInMatch = activeRoleIds.includes('pemalsu_ttd');
 
   const content = (
     <div
@@ -114,7 +115,7 @@ export const RoleCodexSidebar: React.FC<RoleCodexSidebarProps> = ({
                     isLight ? 'text-slate-600' : 'text-slate-400'
                   }`}
                 >
-                  {role.summary}
+                  {getRoleSummary(role.id, hasFramerInMatch)}
                 </p>
               </div>
               <FactionEmblem faction={role.faction} className="w-4 h-4 shrink-0 mt-0.5" />

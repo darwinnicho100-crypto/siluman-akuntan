@@ -33,8 +33,8 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     expect(state.cash).toBe(1000);
     expect(state.opinion).toBe('WTP');
     expect(state.phase).toBe('NIGHT');
-    expect(state.players.filter((p) => ROLES[p.roleId].faction === 'PUTIH')).toHaveLength(5);
-    expect(state.players.filter((p) => ROLES[p.roleId].faction === 'HITAM')).toHaveLength(2);
+    expect(state.players.filter((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH')).toHaveLength(5);
+    expect(state.players.filter((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'HITAM')).toHaveLength(2);
   });
 
   it('uses authentic SA 700/705 opinion progression: WTP -> WDP -> TW -> TMP', () => {
@@ -52,7 +52,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     expect(FRAUD_SCHEMES.bon_bodong.divisionChain).toEqual(['HRD', 'Pajak', 'Kasir']);
   });
 
-  it('halves fraud cash loss (50%) when Kasir Utama locks Dalang Fraud with Dual Control', () => {
+  it('halves fraud cash loss (50%) when Kasir locks Bos Koruptor with Dual Control', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'kasir_utama',
@@ -95,7 +95,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     });
     const pemalsu = state.players.find((p) => p.roleId === 'pemalsu_ttd')!;
     const whiteOthers = state.players.filter(
-      (p) => p.isAlive && p.id !== pemalsu.id && ROLES[p.roleId].faction === 'PUTIH'
+      (p) => p.isAlive && p.id !== pemalsu.id && ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH'
     );
     const expectedFramedTarget = whiteOthers[Math.floor(fixedRng() * whiteOthers.length)];
 
@@ -123,7 +123,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
       playerCount: 10,
       rng: fixedRng,
     });
-    const target = state.players.find((p) => ROLES[p.roleId].faction === 'PUTIH' && p.roleId !== 'kasir_utama')!;
+    const target = state.players.find((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH' && p.roleId !== 'kasir_utama')!;
     const kasir = state.players.find((p) => p.roleId === 'kasir_utama')!;
 
     // Make Kasir protect self so target is NOT protected
@@ -148,7 +148,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     expect(morning.players.find((p) => p.id === target.id)?.isFramedTonight).toBe(true);
   });
 
-  it('reduces Syndicate cash loss to Rp 100 Jt Emergency Skim when Dalang Fraud is already fired', () => {
+  it('reduces Syndicate cash loss to Rp 100 Jt Emergency Skim when Bos Koruptor is already fired', () => {
     const state = initMatch({
       humanName: 'Darwin',
       humanRoleId: 'auditor_internal',
@@ -358,7 +358,7 @@ describe('Siluman Akuntan — Core Game Engine & SA 700/705 Rules', () => {
     });
     const friendView = personalizeGameState(state, 'peer-friend');
     const friendPlayer = state.players.find((p) => p.peerId === 'peer-friend')!;
-    expect(friendView.humanPlayerId).toBe(friendPlayer.id);
+    expect(friendView?.humanPlayerId).toBe(friendPlayer.id);
   });
 });
 
@@ -391,7 +391,7 @@ describe('Siluman Akuntan — Mode Dasar (Default) vs Mode Pro', () => {
   it('triggers Tim Hitam win after 3 wrong fires in Mode Dasar while keeping ties & abstain safe', () => {
     let state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'basic', rng: () => 0.5 });
     const whites = state.players.filter(
-      (p) => p.id !== state.humanPlayerId && ROLES[p.roleId].faction === 'PUTIH'
+      (p) => p.id !== state.humanPlayerId && ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH'
     );
 
     // First: tie vote must NOT increment wrongFires
@@ -565,7 +565,7 @@ describe('Orang Dalam, roster, strict checks, mentions', () => {
   it('orang_dalam marks a target and drags them out when fired, without incrementing wrongFires', () => {
     const base = initMatch({ humanRoleId: 'orang_dalam', rng: () => 0.35 });
     const od = base.players.find((p) => p.roleId === 'orang_dalam')!;
-    const victim = base.players.find((p) => p.id !== od.id && ROLES[p.roleId].faction === 'PUTIH')!;
+    const victim = base.players.find((p) => p.id !== od.id && ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH')!;
     const night = resolveNight(
       { ...base, phase: 'NIGHT' },
       { actorId: od.id, roleId: 'orang_dalam', targetId: victim.id },
@@ -590,8 +590,8 @@ describe('Orang Dalam, roster, strict checks, mentions', () => {
 
   it('7-player check reports are strict KORUPTOR / BERSIH with no fitnah wording', () => {
     const state = initMatch({ humanRoleId: 'auditor_internal', ruleMode: 'basic', rng: () => 0.3 });
-    const black = state.players.find((p) => ROLES[p.roleId].faction === 'HITAM')!;
-    const white = state.players.find((p) => p.id !== state.humanPlayerId && ROLES[p.roleId].faction === 'PUTIH')!;
+    const black = state.players.find((p) => ROLES[p.roleId as keyof typeof ROLES].faction === 'HITAM')!;
+    const white = state.players.find((p) => p.id !== state.humanPlayerId && ROLES[p.roleId as keyof typeof ROLES].faction === 'PUTIH')!;
     const guilty = resolveNight(
       state,
       { actorId: state.humanPlayerId, roleId: 'auditor_internal', targetId: black.id },

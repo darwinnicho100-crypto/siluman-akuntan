@@ -23,8 +23,10 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     divisionTag: 'Kasir',
     abilityName: 'Tahan Pencairan',
     nightPrompt: 'Pilih 1 pegawai untuk dikunci otorisasi transaksinya malam ini.',
-    summary: 'Kunci otorisasi transaksi 1 pegawai & tahan separuh pencairan kas mencurigakan malam ini.',
-    details: 'Kunci otorisasi transaksi 1 pegawai & tahan separuh pencairan kas mencurigakan malam ini.',
+    summary:
+      'Kunci otorisasi 1 pegawai tiap malam. Kalau dia Bos Koruptor, uang yang hilang cuma setengah.',
+    details:
+      'Kunci otorisasi 1 pegawai tiap malam. Kalau dia Bos Koruptor, uang yang hilang cuma setengah.',
     needsNightTarget: true,
   },
   staff_pajak: {
@@ -89,9 +91,9 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     division: 'Sindikat',
     divisionTag: null,
     abilityName: 'Tandai Target',
-    nightPrompt: 'Pilih 1 pegawai jadi tumbal. Jika kamu dipecat, dia ikut terseret.',
-    summary: 'Jadikan 1 pegawai tumbal tiap malam. Jika kamu dipecat, dia ikut terseret dipecat.',
-    details: 'Jadikan 1 pegawai tumbal tiap malam. Jika kamu dipecat, dia ikut terseret dipecat.',
+    nightPrompt: 'Pilih 1 pegawai non-koruptor jadi tumbal. Jika kamu dipecat, dia ikut terseret.',
+    summary: 'Jadikan 1 pegawai non-koruptor tumbal tiap malam. Jika kamu dipecat, dia ikut terseret dipecat.',
+    details: 'Jadikan 1 pegawai non-koruptor tumbal tiap malam. Jika kamu dipecat, dia ikut terseret dipecat.',
     needsNightTarget: true,
   },
   pemalsu_ttd: {
@@ -108,20 +110,6 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     isExpansion: true,
     needsNightTarget: true,
   },
-  makelar_faktur: {
-    id: 'makelar_faktur',
-    name: 'Pengacak Laporan',
-    shortName: 'Pengacak',
-    faction: 'HITAM',
-    division: 'Sindikat',
-    divisionTag: null,
-    abilityName: 'Acak Laporan',
-    nightPrompt: 'Pilih 1 orang untuk diacak laporannya besok pagi.',
-    summary: 'Acak hasil cek 1 orang supaya dia tidak bisa baca laporannya besok pagi.',
-    details: 'Acak hasil cek 1 orang supaya dia tidak bisa baca laporannya besok pagi.',
-    isExpansion: true,
-    needsNightTarget: true,
-  },
   konsultan_eksternal: {
     id: 'konsultan_eksternal',
     name: 'Konsultan Licik',
@@ -130,11 +118,13 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     division: 'Eksternal',
     divisionTag: null,
     abilityName: 'Pancing Pecat',
-    nightPrompt: 'Amati 1 pegawai malam ini sambil memancing kecurigaan.',
-    summary: 'Incar penalti pemutusan kontrak: menang sendirian kalau berhasil bikin kantor memecat kamu.',
-    details: 'Incar penalti pemutusan kontrak: menang sendirian kalau berhasil bikin kantor memecat kamu.',
+    nightPrompt: 'Kamu tidak punya aksi malam. Tekan tombol di bawah untuk lanjut ke pagi.',
+    summary:
+      'Incar penalti kontrak: menang sendirian jika kamu dipecat lewat voting (tidak berlaku jika terseret Orang Dalam).',
+    details:
+      'Incar penalti kontrak: menang sendirian jika kamu dipecat lewat voting (tidak berlaku jika terseret Orang Dalam).',
     isExpansion: true,
-    needsNightTarget: true,
+    needsNightTarget: false,
   },
   petugas_pajak_independen: {
     id: 'petugas_pajak_independen',
@@ -143,10 +133,12 @@ export const ROLES: Record<RoleId, RoleDefinition> = {
     faction: 'NETRAL',
     division: 'Eksternal',
     divisionTag: null,
-    abilityName: 'Tunjuk Dalang',
-    nightPrompt: 'Selidiki 1 pegawai yang kamu curigai sebagai Bos Koruptor.',
-    summary: 'Selidiki 1 pegawai tiap malam. Menang sendirian jika berhasil menunjuk Bos Koruptor dengan tepat.',
-    details: 'Selidiki 1 pegawai tiap malam. Menang sendirian jika berhasil menunjuk Bos Koruptor dengan tepat.',
+    abilityName: 'Tunjuk Bos',
+    nightPrompt: 'Pilih 1 pegawai yang kamu yakini Bos Koruptor.',
+    summary:
+      'Tunjuk 1 pegawai yang kamu yakini Bos Koruptor. Kalau benar dan kamu masih bertahan, kamu menang saat game selesai.',
+    details:
+      'Tunjuk 1 pegawai yang kamu yakini Bos Koruptor. Kalau benar dan kamu masih bertahan, kamu menang saat game selesai.',
     isExpansion: true,
     needsNightTarget: true,
   },
@@ -172,4 +164,11 @@ export function getActiveRoleIds(expansionEnabled: boolean, playerCount = 7): Ro
   if (!expansionEnabled) return [...CORE_ROLE_IDS];
   const extras = EXPANSION_ROLE_IDS.slice(0, Math.max(1, Math.min(3, playerCount - 7)));
   return [...CORE_ROLE_IDS, ...extras];
+}
+
+export function getRoleSummary(roleId: RoleId, hasFramerInMatch: boolean): string {
+  if (roleId === 'kasir_utama' && hasFramerInMatch) {
+    return 'Kunci otorisasi 1 pegawai tiap malam. Kalau dia Bos Koruptor, uang yang hilang cuma setengah. Kalau dia target fitnah, fitnahnya batal.';
+  }
+  return ROLES[roleId].summary;
 }
