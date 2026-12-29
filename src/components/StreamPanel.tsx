@@ -288,11 +288,13 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
                 className="px-3 sm:px-4 py-2"
                 style={{
                   borderBottom: rowDivider,
-                  borderLeft: mentionedMe ? '4px solid var(--kuning)' : '4px solid transparent',
+                  borderLeft: mentionedMe
+                    ? `4px solid ${isLight ? 'var(--sebut-garis)' : 'var(--sebut-malam-garis)'}`
+                    : '4px solid transparent',
                   backgroundColor: mentionedMe
                     ? isLight
-                      ? 'var(--kertas-aktif)'
-                      : 'var(--malam-aktif)'
+                      ? 'var(--sebut)'
+                      : 'var(--sebut-malam)'
                     : 'transparent',
                 }}
               >
@@ -324,7 +326,13 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
                       <strong
                         key={idx}
                         className="font-mono-ledger"
-                        style={{ color: isLight ? 'var(--merah)' : 'var(--kuning)' }}
+                        style={{
+                          color: isLight
+                            ? 'var(--merah)'
+                            : mentionedMe
+                            ? 'var(--sebut-malam-teks)'
+                            : 'var(--kuning)',
+                        }}
                       >
                         {part}
                       </strong>

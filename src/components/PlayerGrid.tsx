@@ -232,9 +232,9 @@ export const PlayerGrid: React.FC<PlayerGridProps> = ({
             <div
               className="px-2 py-1 rounded-[3px] text-[12px] leading-snug font-semibold text-left break-words"
               style={{
-                backgroundColor: mentionedMeInBubble ? 'var(--kuning)' : 'var(--kertas)',
+                backgroundColor: mentionedMeInBubble ? 'var(--sebut)' : 'var(--kertas)',
                 color: 'var(--tinta)',
-                border: '2px solid var(--tinta)',
+                border: `2px solid ${mentionedMeInBubble ? 'var(--sebut-garis)' : 'var(--tinta)'}`,
               }}
             >
               {mentionedMeInBubble ? '@ ' : ''}

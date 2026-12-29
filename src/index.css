@@ -15,6 +15,12 @@
   --teks-malam: #E8EFEB;
   --teks-bahaya: #F08A80;
   --putih: #FFFFFF;
+  /* Sorotan saat nomor pemain disebut */
+  --sebut: #FCE7F3;
+  --sebut-garis: #DB2777;
+  --sebut-malam: #4A1230;
+  --sebut-malam-garis: #F472B6;
+  --sebut-malam-teks: #F9A8D4;
   --radius: 3px;
 
   /* Derived accessible muted tones strictly mixed from palette tokens */
