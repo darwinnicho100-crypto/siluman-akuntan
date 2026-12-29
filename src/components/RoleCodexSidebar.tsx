@@ -1,119 +1,117 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { BookMarked, X } from 'lucide-react';
 import { getActiveRoleIds, ROLES } from '../data/roles';
 import { RoleId } from '../types/game';
-import { FactionEmblem, RoleEmblem, SilumanLogo } from './BrandIcons';
+import { FactionEmblem, RoleEmblem } from './BrandIcons';
+import { GameButton } from './GameButton';
 
 interface RoleCodexSidebarProps {
   humanRoleId: RoleId | null;
-  deadRoleIds?: RoleId[];
-  isLight?: boolean;
+  deadRoleIds: RoleId[];
+  isLight: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
 
 export const RoleCodexSidebar: React.FC<RoleCodexSidebarProps> = ({
   humanRoleId,
-  deadRoleIds = [],
-  isLight = false,
+  deadRoleIds,
+  isLight,
   mobileOpen,
   onCloseMobile,
 }) => {
-  const activeRoleIds = getActiveRoleIds();
+  const activeRoles = getActiveRoleIds().map((id) => ROLES[id]);
+  const theme = isLight ? 'light' : 'dark';
 
   const content = (
     <div
-      className={`h-full flex flex-col backdrop-blur-md border-r transition-colors ${
-        isLight
-          ? 'bg-white/95 border-slate-200 text-slate-900'
-          : 'bg-[#0c1017]/95 border-slate-800/80 text-slate-100'
-      }`}
+      className="h-full flex flex-col"
+      style={{
+        backgroundColor: isLight ? 'var(--kertas)' : 'var(--panel-malam)',
+        borderRight: isLight ? '2px solid var(--tinta)' : '2px solid var(--garis-malam)',
+        color: isLight ? 'var(--tinta)' : 'var(--teks-malam)',
+      }}
     >
       <div
-        className={`px-3.5 py-3 border-b flex items-center justify-between shrink-0 ${
-          isLight ? 'border-slate-200' : 'border-slate-800/80'
-        }`}
+        className="px-3 py-2 flex items-center justify-between gap-2 shrink-0"
+        style={{
+          borderBottom: isLight ? '2px solid var(--tinta)' : '2px solid var(--garis-malam)',
+        }}
       >
         <div className="flex items-center gap-2">
-          <SilumanLogo className="w-7 h-7" />
-          <span
-            className={`font-display text-xs font-extrabold tracking-widest ${
-              isLight ? 'text-slate-900' : 'text-amber-300'
-            }`}
-          >
-            DAFTAR PERAN
+          <BookMarked className="w-4 h-4 shrink-0" />
+          <span className="text-[14px] font-bold uppercase tracking-wide">
+            Daftar 10 Peran
           </span>
         </div>
-        <button
-          type="button"
+        <GameButton
+          variant="ikon"
+          theme={theme}
           onClick={onCloseMobile}
-          className={`lg:hidden p-1 rounded cursor-pointer ${
-            isLight ? 'text-slate-500 hover:text-slate-900' : 'text-slate-400 hover:text-white'
-          }`}
-          aria-label="Tutup"
+          className="lg:hidden"
+          aria-label="Tutup Daftar Peran"
         >
           <X className="w-4 h-4" />
-        </button>
+        </GameButton>
       </div>
 
-      <div className="flex-1 overflow-y-auto ledger-scroll p-2.5 space-y-1.5">
-        {activeRoleIds.map((roleId) => {
-          const role = ROLES[roleId];
-          const isMine = humanRoleId === roleId;
-          const isDead = deadRoleIds.includes(roleId);
+      <div className="flex-1 min-h-0 overflow-y-auto ledger-scroll">
+        {activeRoles.map((role) => {
+          const isMine = role.id === humanRoleId;
+          const isDead = deadRoleIds.includes(role.id);
           return (
             <div
               key={role.id}
-              className={`px-2.5 py-2 rounded-lg border flex items-start gap-2.5 transition ${
-                isDead
+              className="px-3 py-2 flex items-start gap-2"
+              style={{
+                borderBottom: isLight
+                  ? '1px solid var(--garis-kertas)'
+                  : '1px solid var(--garis-malam)',
+                borderLeft: isMine ? '4px solid var(--kuning)' : '4px solid transparent',
+                backgroundColor: isMine
                   ? isLight
-                    ? 'bg-slate-100 border-slate-200 opacity-40 grayscale'
-                    : 'bg-slate-950/50 border-slate-800/60 opacity-40 grayscale'
-                  : isMine
-                  ? isLight
-                    ? 'bg-amber-50 border-amber-400 shadow-xs'
-                    : 'bg-amber-950/35 border-amber-500/80 shadow-md'
-                  : isLight
-                  ? 'bg-slate-50 border-slate-200'
-                  : 'bg-slate-900/60 border-slate-800/80'
-              }`}
+                    ? 'var(--kertas-aktif)'
+                    : 'var(--malam-aktif)'
+                  : 'transparent',
+                opacity: isDead ? 0.55 : 1,
+              }}
             >
-              <RoleEmblem roleId={role.id} className="w-7 h-7 shrink-0 mt-0.5" />
+              <RoleEmblem roleId={role.id} className="w-6 h-6 shrink-0 mt-1" />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`font-heading font-bold text-xs truncate ${
-                      isDead
-                        ? 'line-through text-slate-400'
-                        : isLight
-                        ? 'text-slate-900'
-                        : 'text-slate-100'
-                    }`}
-                  >
+                <div className="flex items-center gap-2">
+                  <span className={`font-bold text-[14px] truncate ${isDead ? 'line-through' : ''}`}>
                     {role.name}
                   </span>
                   {isMine && (
-                    <span className="text-[9px] font-mono-ledger font-bold px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 shrink-0">
+                    <span
+                      className="text-[12px] font-mono-ledger font-bold px-1 rounded-[3px] shrink-0"
+                      style={{
+                        backgroundColor: 'var(--kuning)',
+                        color: 'var(--tinta)',
+                      }}
+                    >
                       KAMU
                     </span>
                   )}
                 </div>
                 <div
-                  className={`text-[10px] font-mono-ledger font-bold truncate ${
-                    isLight ? 'text-amber-700' : 'text-amber-400/90'
-                  }`}
+                  className="text-[12px] font-mono-ledger font-semibold truncate"
+                  style={{
+                    color: isLight ? 'var(--hijau)' : 'var(--kuning)',
+                  }}
                 >
                   {role.abilityName}
                 </div>
                 <p
-                  className={`text-[10px] leading-snug mt-0.5 ${
-                    isLight ? 'text-slate-600' : 'text-slate-400'
-                  }`}
+                  className="text-[12px] leading-snug mt-0.5"
+                  style={{
+                    color: isLight ? 'var(--tinta-redup)' : 'var(--teks-malam-redup)',
+                  }}
                 >
                   {role.summary}
                 </p>
               </div>
-              <FactionEmblem faction={role.faction} className="w-4 h-4 shrink-0 mt-0.5" />
+              <FactionEmblem faction={role.faction} className="w-4 h-4 shrink-0 mt-1" />
             </div>
           );
         })}
@@ -126,8 +124,13 @@ export const RoleCodexSidebar: React.FC<RoleCodexSidebarProps> = ({
       <aside className="relative z-20 hidden lg:block w-72 xl:w-76 shrink-0 h-full">{content}</aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-76 max-w-[85vw] h-full shadow-2xl">{content}</div>
-          <div className="flex-1 bg-black/55 backdrop-blur-xs" onClick={onCloseMobile} aria-hidden="true" />
+          <div className="w-76 max-w-[85vw] h-full">{content}</div>
+          <div
+            className="flex-1"
+            style={{ backgroundColor: 'var(--scrim)' }}
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
         </div>
       )}
     </>

@@ -4,6 +4,7 @@ import { ROLES } from '../data/roles';
 import { GameState } from '../types/game';
 import { buildMatchLogText } from '../utils/logExport';
 import { soundEngine } from '../utils/sound';
+import { GameButton } from './GameButton';
 
 interface GameOverModalProps {
   state: GameState;
@@ -44,49 +45,84 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-6">
-      <div className="w-full max-w-xl max-h-[90dvh] bg-[#141922] border border-[#2c384d] rounded-lg shadow-2xl flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+      style={{ backgroundColor: 'var(--scrim)' }}
+    >
+      <div
+        className="w-full max-w-xl max-h-[90dvh] rounded-[3px] flex flex-col overflow-hidden"
+        style={{
+          backgroundColor: 'var(--panel-malam)',
+          border: '2px solid var(--garis-malam)',
+          color: 'var(--teks-malam)',
+        }}
+      >
         <div
-          className={`px-5 py-4 border-b border-[#263042] ${
-            state.winner.faction === 'PUTIH'
-              ? 'bg-emerald-950/50'
-              : state.winner.faction === 'HITAM'
-              ? 'bg-red-950/50'
-              : 'bg-violet-950/50'
-          }`}
+          className="px-4 py-4 space-y-2"
+          style={{
+            borderBottom: '2px solid var(--garis-malam)',
+            borderTop:
+              state.winner.faction === 'HITAM'
+                ? '4px solid var(--merah)'
+                : state.winner.faction === 'PUTIH'
+                ? '4px solid var(--hijau)'
+                : '4px solid var(--kuning)',
+          }}
         >
-          <div className="flex items-center gap-2 mb-1">
-            <Trophy className="w-5 h-5 text-amber-400" />
-            <span className="text-xs font-mono-ledger font-bold text-amber-300">
-              {humanWon ? 'KAMU MENANG!' : 'GAME SELESAI'}
+          <div className="flex items-center gap-2">
+            <Trophy className="w-5 h-5 shrink-0" style={{ color: 'var(--kuning)' }} />
+            <span
+              className="text-[12px] font-mono-ledger font-bold uppercase"
+              style={{ color: 'var(--kuning)' }}
+            >
+              {humanWon ? 'KAMU MENANG' : 'GAME SELESAI'}
             </span>
           </div>
-          <h2 className="text-base sm:text-lg font-extrabold text-slate-100">
-            {state.winner.title}
-          </h2>
-          <p className="text-xs text-slate-300 mt-1">{state.winner.reason}</p>
+          <h2 className="text-[20px] font-bold leading-snug">{state.winner.title}</h2>
+          <p className="text-[14px] leading-snug">{state.winner.reason}</p>
 
-          <div className="flex flex-wrap gap-2 mt-3 text-[11px] font-mono-ledger">
-            <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-amber-300">
+          <div className="flex flex-wrap gap-2 pt-1 text-[12px] font-mono-ledger font-bold">
+            <span
+              className="px-2 py-1 rounded-[3px]"
+              style={{
+                backgroundColor: 'var(--kuning)',
+                color: 'var(--tinta)',
+              }}
+            >
               Sisa Kas: Rp {state.cash.toLocaleString('id-ID')} Jt
             </span>
             {state.ruleMode === 'pro' ? (
-              <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-slate-200">
+              <span
+                className="px-2 py-1 rounded-[3px]"
+                style={{ border: '1px solid var(--garis-malam)' }}
+              >
                 Opini Akhir: {state.opinion}
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-slate-200">
+              <span
+                className="px-2 py-1 rounded-[3px]"
+                style={{ border: '1px solid var(--garis-malam)' }}
+              >
                 Salah Pecat: {state.wrongFires}/{state.maxWrongFires}
               </span>
             )}
-            <span className="px-2 py-0.5 rounded bg-[#0e1116]/80 border border-[#2a3446] text-slate-300">
+            <span
+              className="px-2 py-1 rounded-[3px]"
+              style={{ border: '1px solid var(--garis-malam)' }}
+            >
               Hari ke-{state.day}
             </span>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto ledger-scroll p-4 space-y-2">
-          <div className="text-[11px] font-mono-ledger text-slate-400 uppercase mb-1">
+        <div className="flex-1 min-h-0 overflow-y-auto ledger-scroll">
+          <div
+            className="px-4 py-2 text-[12px] font-mono-ledger font-bold uppercase"
+            style={{
+              borderBottom: '1px solid var(--garis-malam)',
+              color: 'var(--teks-malam-redup)',
+            }}
+          >
             Peran Semua Pemain
           </div>
           {state.players.map((p) => {
@@ -95,33 +131,40 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             return (
               <div
                 key={p.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded bg-[#10141b] border border-[#222b3a] text-xs"
+                className="flex items-center justify-between gap-2 px-4 py-2 text-[14px]"
+                style={{
+                  borderBottom: '1px solid var(--garis-malam)',
+                  borderLeft: isMe ? '4px solid var(--kuning)' : '4px solid transparent',
+                }}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono-ledger text-slate-500">#{p.seat}</span>
-                  <span className="font-semibold text-slate-100 truncate">
+                  <span
+                    className="font-mono-ledger text-[12px] font-bold shrink-0"
+                    style={{ color: 'var(--kuning)' }}
+                  >
+                    #{p.seat}
+                  </span>
+                  <span className="font-bold truncate">
                     {p.name.replace(' (Bot)', '')}
-                    {isMe && <span className="text-amber-400 ml-1">(Kamu)</span>}
+                    {isMe ? ' (Kamu)' : ''}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className={`font-mono-ledger text-[11px] font-bold ${
-                      role?.faction === 'PUTIH'
-                        ? 'text-emerald-400'
-                        : role?.faction === 'HITAM'
-                        ? 'text-red-400'
-                        : 'text-violet-300'
-                    }`}
+                    className="text-[12px] font-mono-ledger font-bold"
+                    style={{
+                      color:
+                        role?.faction === 'HITAM' ? 'var(--teks-bahaya)' : 'var(--teks-malam)',
+                    }}
                   >
                     {role?.name ?? 'Tersembunyi'}
                   </span>
                   <span
-                    className={`text-[10px] font-mono-ledger px-1.5 py-0.5 rounded ${
-                      p.isAlive
-                        ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/70'
-                        : 'bg-red-950/70 text-red-300 border border-red-800/70'
-                    }`}
+                    className="text-[12px] font-mono-ledger font-bold px-2 py-0.5 rounded-[3px]"
+                    style={{
+                      backgroundColor: p.isAlive ? 'var(--hijau)' : 'var(--merah)',
+                      color: 'var(--putih)',
+                    }}
                   >
                     {p.isAlive ? 'AKTIF' : `DIPECAT H${p.firedOnDay}`}
                   </span>
@@ -131,39 +174,52 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
           })}
         </div>
 
-        <div className="p-3.5 border-t border-[#242e3f] bg-[#11151c] grid sm:grid-cols-2 gap-2">
-          <button
-            type="button"
+        <div
+          className="p-3 grid sm:grid-cols-2 gap-2"
+          style={{ borderTop: '2px solid var(--garis-malam)' }}
+        >
+          <GameButton
+            variant="garis"
+            size="besar"
+            theme="dark"
+            fullWidth
             onClick={handleCopyLog}
-            className="py-2.5 px-3 rounded bg-[#1b2433] hover:bg-[#253145] border border-[#334155] text-slate-100 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition"
           >
             {copied ? (
               <>
-                <Check className="w-4 h-4 text-emerald-400" />
-                <span>CATATAN DISALIN!</span>
+                <Check className="w-4 h-4 shrink-0" />
+                <span>CATATAN DISALIN</span>
               </>
             ) : (
               <>
-                <ClipboardCopy className="w-4 h-4 text-amber-400" />
-                <span>SALIN CATATAN GAME</span>
+                <ClipboardCopy className="w-4 h-4 shrink-0" />
+                <span>SALIN CATATAN</span>
               </>
             )}
-          </button>
+          </GameButton>
 
           {!isMultiplayer || isHost ? (
-            <button
-              type="button"
+            <GameButton
+              variant="utama"
+              size="besar"
+              theme="dark"
+              fullWidth
               onClick={() => {
                 soundEngine.playClick();
                 onPlayAgain();
               }}
-              className="py-2.5 px-3 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-4 h-4 shrink-0" />
               <span>{isMultiplayer ? 'MAIN LAGI DI ROOM INI' : 'MAIN LAGI'}</span>
-            </button>
+            </GameButton>
           ) : (
-            <div className="py-2.5 px-3 rounded bg-[#161c26] border border-[#263042] text-slate-400 font-mono-ledger text-[11px] flex items-center justify-center">
+            <div
+              className="min-h-[48px] px-3 rounded-[3px] font-mono-ledger text-[12px] font-bold flex items-center justify-center"
+              style={{
+                border: '1px solid var(--garis-malam)',
+                color: 'var(--teks-malam-redup)',
+              }}
+            >
               Menunggu Host mulai ulang...
             </div>
           )}

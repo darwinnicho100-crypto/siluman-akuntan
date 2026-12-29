@@ -16,6 +16,7 @@ import { FRAUD_SCHEME_LIST } from '../data/fraudSchemes';
 import { NON_BLACK_ROLE_IDS, ROLES } from '../data/roles';
 import { FraudSchemeId, GameState, RoleId } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { GameButton } from './GameButton';
 
 interface ActionDockProps {
   state: GameState;
@@ -34,6 +35,25 @@ interface ActionDockProps {
   onToggleReadyVote: () => void;
   onSubmitVote: (abstain: boolean) => void;
   onForceResolveVote: () => void;
+}
+
+function getNightActionVerb(roleId: RoleId): string {
+  switch (roleId) {
+    case 'auditor_internal':
+      return 'PERIKSA';
+    case 'staff_pajak':
+      return 'CEK FAKTUR';
+    case 'kasir_utama':
+      return 'TAHAN';
+    case 'kepala_gudang':
+      return 'LINDUNGI';
+    case 'orang_dalam':
+      return 'TANDAI';
+    case 'petugas_pajak_independen':
+      return 'TUNJUK';
+    default:
+      return 'PILIH';
+  }
 }
 
 export const ActionDock: React.FC<ActionDockProps> = ({
@@ -57,169 +77,254 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   const [chatInput, setChatInput] = useState('');
   const [useMutation, setUseMutation] = useState(false);
   const [mutationGuessRole, setMutationGuessRole] = useState<RoleId | ''>('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showStampFlash, setShowStampFlash] = useState(false);
 
   useEffect(() => {
     setUseMutation(false);
     setMutationGuessRole('');
-  }, [state.day, state.phase]);
+    setIsSubmitting(false);
+  }, [state.day, state.phase, hasSubmittedPhaseAction]);
 
   const human = state.players.find((p) => p.id === state.humanPlayerId);
   if (!human || human.roleId === 'hidden') return null;
 
   const role = ROLES[human.roleId];
   const selectedTarget = state.players.find((p) => p.id === state.selectedTargetId);
+  const cleanTargetName = selectedTarget
+    ? selectedTarget.name.replace(' (Bot)', '').toUpperCase()
+    : '';
   const isPro = state.ruleMode === 'pro';
   const canControlPhase = !isMultiplayer || isRoomHost;
   const isSuspended = state.suspendedPlayerId === human.id;
+  const theme = isLight ? 'light' : 'dark';
 
-  const footerCls = `relative z-20 shrink-0 border-t backdrop-blur-md transition-colors ${
-    isLight
-      ? 'bg-white/95 border-slate-300/90 text-slate-900'
-      : 'bg-[#0b0f17]/95 border-slate-800/90 text-slate-100'
-  }`;
+  const footerStyle: React.CSSProperties = isLight
+    ? {
+        backgroundColor: 'var(--kertas)',
+        borderTop: '2px solid var(--tinta)',
+        color: 'var(--tinta)',
+      }
+    : {
+        backgroundColor: 'var(--panel-malam)',
+        borderTop: '2px solid var(--garis-malam)',
+        color: 'var(--teks-malam)',
+      };
+
+  const triggerNightSubmit = (guessRole?: RoleId) => {
+    if (isSubmitting) return;
+    soundEngine.playClick();
+    setIsSubmitting(true);
+    onSubmitNightAction(guessRole);
+    window.setTimeout(() => setIsSubmitting(false), 300);
+  };
+
+  const triggerVoteSubmit = (abstain: boolean) => {
+    if (isSubmitting) return;
+    soundEngine.playClick();
+    setIsSubmitting(true);
+    if (!abstain) {
+      setShowStampFlash(true);
+      window.setTimeout(() => setShowStampFlash(false), 280);
+    }
+    onSubmitVote(abstain);
+    window.setTimeout(() => setIsSubmitting(false), 300);
+  };
+
+  const stampOverlay = showStampFlash ? (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center"
+      aria-hidden="true"
+    >
+      <div
+        className="animate-pecat-flash audit-stamp px-4 py-2 text-[20px]"
+        style={{
+          backgroundColor: 'var(--kertas)',
+          color: 'var(--merah)',
+        }}
+      >
+        DIPECAT
+      </div>
+    </div>
+  ) : null;
 
   // Dead spectator view
   if (!human.isAlive) {
     return (
-      <footer className={`${footerCls} p-2.5 flex items-center justify-between gap-2`}>
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <Skull className="w-4 h-4 text-red-500 shrink-0" />
-          <span className="truncate font-medium">Kamu sudah keluar (Mode Penonton).</span>
+      <footer
+        style={footerStyle}
+        className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-2 text-[14px] min-w-0">
+          <Skull
+            className="w-4 h-4 shrink-0"
+            style={{ color: isLight ? 'var(--merah)' : 'var(--teks-bahaya)' }}
+          />
+          <span className="truncate font-semibold">
+            Kamu sudah keluar (Mode Penonton).
+          </span>
         </div>
         {state.phase === 'NIGHT' && !isMultiplayer && (
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              onSubmitNightAction();
-            }}
-            className="shrink-0 px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          <GameButton
+            variant="aksi-malam"
+            size="sedang"
+            theme="dark"
+            loading={isSubmitting}
+            onClick={() => triggerNightSubmit()}
           >
-            <FastForward className="w-3.5 h-3.5" />
-            <span>Lanjut</span>
-          </button>
+            <FastForward className="w-4 h-4 shrink-0" />
+            <span>LANJUT</span>
+          </GameButton>
         )}
         {state.phase === 'MORNING' && canControlPhase && (
-          <button
-            type="button"
-            onClick={onProceedToDay}
-            className="shrink-0 px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+          <GameButton
+            variant="utama"
+            size="sedang"
+            theme="light"
+            onClick={() => {
+              soundEngine.playClick();
+              onProceedToDay();
+            }}
           >
-            Diskusi
-          </button>
+            <span>MULAI DISKUSI</span>
+          </GameButton>
         )}
         {state.phase === 'VOTE' && !isMultiplayer && (
-          <button
-            type="button"
-            onClick={() => onSubmitVote(true)}
-            className="shrink-0 px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
+          <GameButton
+            variant="utama"
+            size="sedang"
+            theme="light"
+            onClick={() => triggerVoteSubmit(true)}
           >
-            Lihat Hasil
-          </button>
+            <span>LIHAT HASIL</span>
+          </GameButton>
         )}
       </footer>
     );
   }
 
+  // NIGHT phase — EVERY role uses identical aksi-malam button (color, size, position, animation, sound)
   if (state.phase === 'NIGHT') {
     if (isMultiplayer && hasSubmittedPhaseAction) {
       return (
-        <footer className={`${footerCls} p-3 flex items-center justify-between gap-2`}>
-          <div className="flex items-center gap-2 text-xs font-mono-ledger text-amber-300">
-            <Clock className="w-4 h-4 animate-pulse" />
-            <span>
+        <footer
+          style={footerStyle}
+          className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+        >
+          <div
+            className="flex items-center gap-2 text-[14px] font-mono-ledger font-semibold min-w-0"
+            style={{ color: 'var(--kuning)' }}
+          >
+            <Clock className="w-4 h-4 shrink-0" />
+            <span className="truncate">
               Menunggu pemain lain{' '}
               {phaseProgress ? `(${phaseProgress.submitted}/${phaseProgress.total})` : '...'}
             </span>
           </div>
           {isRoomHost && (
-            <button
-              type="button"
-              onClick={onForceResolveNight}
-              className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
+            <GameButton
+              variant="garis"
+              size="sedang"
+              theme="dark"
+              onClick={() => {
+                soundEngine.playClick();
+                onForceResolveNight();
+              }}
             >
               Lanjut Paksa
-            </button>
+            </GameButton>
           )}
         </footer>
       );
     }
 
+    // Bos Koruptor
     if (role.choosesFraudScheme) {
       if (!isPro) {
         return (
-          <footer className={`${footerCls} p-2.5`}>
-            <button
-              type="button"
-              onClick={() => onSubmitNightAction()}
-              className="w-full py-2.5 rounded-md bg-red-600 hover:bg-red-500 text-white font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+          <footer style={footerStyle} className="relative z-20 shrink-0 p-2">
+            <GameButton
+              variant="aksi-malam"
+              size="besar"
+              theme="dark"
+              fullWidth
+              loading={isSubmitting}
+              onClick={() => triggerNightSubmit()}
             >
-              <Moon className="w-4 h-4" />
-              <span>BOBOL KAS (-Rp 250 Jt)</span>
-            </button>
+              <Moon className="w-4 h-4 shrink-0" />
+              <span className="truncate">BOBOL KAS (-Rp 250 Jt)</span>
+            </GameButton>
           </footer>
         );
       }
 
       const chosenScheme = FRAUD_SCHEME_LIST.find((s) => s.id === selectedFraudSchemeId);
       return (
-        <footer className={`${footerCls} p-2.5 space-y-2`}>
-          <div className="flex items-center gap-1.5 overflow-x-auto ledger-scroll pb-0.5">
+        <footer style={footerStyle} className="relative z-20 shrink-0 p-2 space-y-2">
+          <div className="flex items-center gap-2 overflow-x-auto ledger-scroll">
             {FRAUD_SCHEME_LIST.map((scheme) => {
               const active = selectedFraudSchemeId === scheme.id;
               return (
-                <button
+                <GameButton
                   key={scheme.id}
-                  type="button"
+                  variant="garis"
+                  size="sedang"
+                  theme="dark"
+                  active={active}
                   onClick={() => {
                     soundEngine.playClick();
                     onSelectFraudScheme(scheme.id);
                   }}
-                  className={`shrink-0 px-2.5 py-1.5 rounded border text-left transition cursor-pointer ${
-                    active
-                      ? 'bg-red-950/90 border-red-500 text-red-100'
-                      : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-600'
-                  }`}
+                  className="shrink-0"
                 >
-                  <div className="text-[11px] font-heading font-bold">{scheme.name}</div>
-                  <div className="text-[10px] font-mono-ledger text-red-400">
-                    -Rp {scheme.cashLoss} Jt
-                  </div>
-                </button>
+                  <span>{scheme.name}</span>
+                  <span className="font-mono-ledger text-[12px]">-Rp {scheme.cashLoss} Jt</span>
+                </GameButton>
               );
             })}
           </div>
-          <button
-            type="button"
+          <GameButton
+            variant="aksi-malam"
+            size="besar"
+            theme="dark"
+            fullWidth
             disabled={!chosenScheme}
-            onClick={() => onSubmitNightAction()}
-            className="w-full py-2 rounded-md bg-red-600 hover:bg-red-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+            loading={isSubmitting}
+            onClick={() => triggerNightSubmit()}
           >
-            <Moon className="w-4 h-4" />
-            <span>
-              {chosenScheme ? `BOBOL KAS: ${chosenScheme.name.toUpperCase()}` : 'PILIH MODUS BOBOL KAS'}
+            <Moon className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {chosenScheme
+                ? `BOBOL KAS: ${chosenScheme.name.toUpperCase()}`
+                : 'Pilih 1 modus dulu'}
             </span>
-          </button>
+          </GameButton>
         </footer>
       );
     }
 
+    // Roles without night target (Karyawan, HRD, Konsultan Licik) — SAME aksi-malam variant
     if (!role.needsNightTarget) {
       return (
-        <footer className={`${footerCls} p-2.5`}>
-          <button
-            type="button"
-            onClick={() => onSubmitNightAction()}
-            className="w-full py-2.5 rounded-md bg-violet-600 hover:bg-violet-500 text-white font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition"
+        <footer style={footerStyle} className="relative z-20 shrink-0 p-2">
+          <GameButton
+            variant="aksi-malam"
+            size="besar"
+            theme="dark"
+            fullWidth
+            loading={isSubmitting}
+            onClick={() => triggerNightSubmit()}
           >
-            <Moon className="w-4 h-4" />
-            <span>{isMultiplayer ? 'SIAP LANJUT KE PAGI' : 'LANJUT KE PAGI'}</span>
-          </button>
+            <Moon className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {isMultiplayer ? 'SIAP LANJUT KE PAGI' : 'LANJUT KE PAGI'}
+            </span>
+          </GameButton>
         </footer>
       );
     }
 
-    // Orang Dalam: optional Surat Mutasi Palsu from Night 2 onward (1x per game)
+    // Orang Dalam: optional Surat Mutasi Palsu from Night 2 onward (1x per game), neutral night panel (no red reveal)
     const canOfferMutation =
       human.roleId === 'orang_dalam' &&
       state.day >= 2 &&
@@ -232,15 +337,22 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     );
 
     const mutationReady = !useMutation || Boolean(mutationGuessRole);
+    const nightVerb = getNightActionVerb(human.roleId);
 
     return (
-      <footer className={`${footerCls} p-2.5 space-y-2`}>
+      <footer style={footerStyle} className="relative z-20 shrink-0 p-2 space-y-2">
         {canOfferMutation && (
-          <div className="rounded-md border border-red-800/70 bg-red-950/35 px-2.5 py-1.5 space-y-1.5">
-            <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-heading font-bold text-red-200">
-                <FileWarning className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                <span>Surat Mutasi Palsu (1x • Tebak Jabatan Target)</span>
+          <div
+            className="rounded-[3px] px-3 py-2 space-y-2"
+            style={{
+              backgroundColor: 'var(--panel-malam)',
+              border: '2px solid var(--garis-malam)',
+            }}
+          >
+            <label className="flex items-center justify-between gap-2 cursor-pointer select-none min-h-[28px]">
+              <span className="inline-flex items-center gap-2 text-[14px] font-bold">
+                <FileWarning className="w-4 h-4 shrink-0" style={{ color: 'var(--kuning)' }} />
+                <span>Surat Mutasi Palsu (1x • Tebak Jabatan)</span>
               </span>
               <input
                 type="checkbox"
@@ -250,34 +362,32 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                   setUseMutation(e.target.checked);
                   if (!e.target.checked) setMutationGuessRole('');
                 }}
-                className="accent-red-500 w-4 h-4 cursor-pointer"
+                className="w-5 h-5 cursor-pointer"
+                style={{ accentColor: 'var(--kuning)' }}
               />
             </label>
             {useMutation && (
-              <div className="flex items-center gap-1 overflow-x-auto ledger-scroll pb-0.5">
+              <div className="flex items-center gap-2 overflow-x-auto ledger-scroll">
                 {NON_BLACK_ROLE_IDS.map((rid) => {
                   const rDef = ROLES[rid];
                   const isDead = deadRoles.has(rid);
                   const active = mutationGuessRole === rid;
                   return (
-                    <button
+                    <GameButton
                       key={rid}
-                      type="button"
+                      variant="garis"
+                      size="sedang"
+                      theme="dark"
                       disabled={isDead}
+                      active={active}
                       onClick={() => {
                         soundEngine.playClick();
                         setMutationGuessRole(rid);
                       }}
-                      className={`shrink-0 px-2 py-1 rounded border text-[10px] font-heading font-bold transition cursor-pointer ${
-                        isDead
-                          ? 'bg-slate-900/50 border-slate-800 text-slate-600 line-through cursor-not-allowed'
-                          : active
-                          ? 'bg-red-600 border-red-400 text-white'
-                          : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-red-500'
-                      }`}
+                      className={`shrink-0 ${isDead ? 'line-through' : ''}`}
                     >
                       {rDef.shortName}
-                    </button>
+                    </GameButton>
                   );
                 })}
               </div>
@@ -285,59 +395,82 @@ export const ActionDock: React.FC<ActionDockProps> = ({
           </div>
         )}
 
-        <button
-          type="button"
+        <GameButton
+          variant="aksi-malam"
+          size="besar"
+          theme="dark"
+          fullWidth
           disabled={!selectedTarget || !mutationReady}
+          loading={isSubmitting}
           onClick={() =>
-            onSubmitNightAction(
+            triggerNightSubmit(
               canOfferMutation && useMutation && mutationGuessRole
                 ? (mutationGuessRole as RoleId)
                 : undefined
             )
           }
-          className={`w-full py-2.5 rounded-md disabled:bg-slate-800 disabled:text-slate-500 font-heading font-bold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition ${
-            canOfferMutation && useMutation
-              ? 'bg-red-600 hover:bg-red-500 text-white'
-              : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-          }`}
         >
-          <Moon className="w-4 h-4" />
-          <span>
-            {selectedTarget
-              ? canOfferMutation && useMutation && mutationGuessRole
-                ? `MUTASI #${selectedTarget.seat} SEBAGAI ${ROLES[mutationGuessRole as RoleId].shortName.toUpperCase()}`
-                : `${human.roleId === 'orang_dalam' ? 'TANDAI TARGET' : role.abilityName.toUpperCase()} → #${selectedTarget.seat} ${selectedTarget.name
-                    .replace(' (Bot)', '')
-                    .toUpperCase()}`
-              : `TAP 1 ORANG (${human.roleId === 'orang_dalam' ? 'Tandai Target' : role.abilityName})`}
-          </span>
-        </button>
+          <Moon className="w-4 h-4 shrink-0" />
+          {selectedTarget ? (
+            canOfferMutation && useMutation ? (
+              mutationGuessRole ? (
+                <span className="inline-flex items-center gap-1 min-w-0">
+                  <span className="shrink-0 font-mono-ledger">MUTASI #{selectedTarget.seat}</span>
+                  <span className="truncate">
+                    — {ROLES[mutationGuessRole as RoleId].shortName.toUpperCase()}
+                  </span>
+                </span>
+              ) : (
+                <span>Pilih jabatan dulu</span>
+              )
+            ) : (
+              <span className="inline-flex items-center gap-1 min-w-0">
+                <span className="shrink-0 font-mono-ledger">
+                  {nightVerb} #{selectedTarget.seat}
+                </span>
+                <span className="truncate">{cleanTargetName}</span>
+              </span>
+            )
+          ) : (
+            <span>Pilih 1 orang dulu</span>
+          )}
+        </GameButton>
       </footer>
     );
   }
 
+  // MORNING phase
   if (state.phase === 'MORNING') {
     if (!canControlPhase) {
       return (
-        <footer className={`${footerCls} p-3 text-center text-xs font-mono-ledger font-bold text-amber-700`}>
+        <footer
+          style={footerStyle}
+          className="relative z-20 shrink-0 p-3 text-center text-[14px] font-mono-ledger font-semibold"
+        >
           Menunggu Host memulai diskusi...
         </footer>
       );
     }
     return (
-      <footer className={`${footerCls} p-2.5`}>
-        <button
-          type="button"
-          onClick={onProceedToDay}
-          className="w-full py-2.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-heading font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition shadow-sm"
+      <footer style={footerStyle} className="relative z-20 shrink-0 p-2">
+        <GameButton
+          variant="utama"
+          size="besar"
+          theme="light"
+          fullWidth
+          onClick={() => {
+            soundEngine.playClick();
+            onProceedToDay();
+          }}
         >
           <span>MULAI DISKUSI</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+        </GameButton>
       </footer>
     );
   }
 
+  // DAY phase
   if (state.phase === 'DAY') {
     const canHrdSkorsing =
       human.roleId === 'hrd_kepatuhan' && !state.hrdSkorsingUsed;
@@ -365,76 +498,102 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     };
 
     return (
-      <footer className={`${footerCls} p-2 space-y-1.5`}>
-        <div className="flex items-center gap-1.5 overflow-x-auto ledger-scroll">
+      <footer style={footerStyle} className="relative z-20 shrink-0 p-2 space-y-2">
+        <div className="flex items-center gap-2 overflow-x-auto ledger-scroll">
           {selectedTarget && (
-            <button
-              type="button"
+            <GameButton
+              variant="garis"
+              size="sedang"
+              theme={theme}
               onClick={quickFillTarget}
-              className="shrink-0 px-2 py-1 rounded-md bg-amber-100 hover:bg-amber-200 border border-amber-300 text-[11px] font-mono-ledger font-bold text-amber-900 cursor-pointer transition"
+              className="shrink-0 font-mono-ledger"
             >
               Mention #{selectedTarget.seat}
-            </button>
+            </GameButton>
           )}
 
           {canHrdSkorsing && (
-            <button
-              type="button"
+            <GameButton
+              variant="garis"
+              size="sedang"
+              theme={theme}
               disabled={!selectedTarget}
-              onClick={onUseHrdSkorsing}
-              className="shrink-0 px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[11px] font-heading font-bold flex items-center gap-1 cursor-pointer transition"
+              onClick={() => {
+                soundEngine.playClick();
+                onUseHrdSkorsing();
+              }}
               title="Sekali per game: target tidak bisa ikut voting hari ini"
+              className="shrink-0"
             >
-              <Ban className="w-3 h-3" />
+              <Ban className="w-4 h-4 shrink-0" />
               <span>
-                {selectedTarget ? `Skors #${selectedTarget.seat}` : 'Skorsing (tap 1 orang)'}
+                {selectedTarget ? `Skors #${selectedTarget.seat}` : 'Pilih 1 orang dulu'}
               </span>
-            </button>
+            </GameButton>
           )}
 
           {isSuspended ? (
-            <span className="ml-auto shrink-0 px-2 py-1 rounded-md bg-amber-100 border border-amber-300 text-[11px] font-mono-ledger font-bold text-amber-900 flex items-center gap-1">
-              <Ban className="w-3 h-3" />
+            <span
+              className="ml-auto shrink-0 px-3 py-2 rounded-[3px] font-mono-ledger text-[12px] font-bold flex items-center gap-1"
+              style={{
+                backgroundColor: 'var(--kertas-aktif)',
+                border: '2px solid var(--tinta)',
+                color: 'var(--tinta)',
+              }}
+            >
+              <Ban className="w-4 h-4 shrink-0" />
               <span>Diskors hari ini</span>
             </span>
           ) : (
-            <button
-              type="button"
+            <GameButton
+              variant="garis"
+              size="sedang"
+              theme={theme}
+              active={isReady}
+              aria-pressed={isReady}
               onClick={() => {
                 soundEngine.playClick();
                 onToggleReadyVote();
               }}
-              className={`ml-auto shrink-0 px-2.5 py-1 rounded-md border text-[11px] font-heading font-bold flex items-center gap-1 cursor-pointer transition ${
-                isReady
-                  ? 'bg-emerald-600 border-emerald-700 text-white shadow-xs'
-                  : 'bg-red-600 hover:bg-red-500 border-red-700 text-white shadow-xs'
-              }`}
+              className="ml-auto shrink-0"
             >
-              {isReady ? <Check className="w-3 h-3" /> : <Vote className="w-3 h-3" />}
+              {isReady ? (
+                <Check className="w-4 h-4 shrink-0" />
+              ) : (
+                <Vote className="w-4 h-4 shrink-0" />
+              )}
               <span>
                 {eligibleHumans.length <= 1
                   ? 'Siap Vote'
+                  : isReady
+                  ? `Siap (${readyIds.length}/${needed})`
                   : `Siap Vote (${readyIds.length}/${needed})`}
               </span>
-            </button>
+            </GameButton>
           )}
         </div>
 
-        <form onSubmit={handleSend} className="flex items-center gap-1.5">
+        <form onSubmit={handleSend} className="flex items-center gap-2">
           <input
             type="text"
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             placeholder="Ketik pesan (mis. #3 sus, #5 aman)..."
-            className="flex-1 px-3 py-2 rounded-md bg-slate-100 border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:border-amber-500 focus:bg-white"
+            className="flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-[3px] text-[14px] ui-focus"
+            style={{
+              backgroundColor: 'var(--kertas)',
+              border: '2px solid var(--tinta)',
+              color: 'var(--tinta)',
+            }}
           />
-          <button
+          <GameButton
+            variant="ikon"
+            theme={theme}
             type="submit"
-            className="p-2 sm:px-3.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-heading font-bold text-xs flex items-center gap-1 cursor-pointer transition"
             aria-label="Kirim"
           >
             <Send className="w-4 h-4" />
-          </button>
+          </GameButton>
         </form>
       </footer>
     );
@@ -443,27 +602,40 @@ export const ActionDock: React.FC<ActionDockProps> = ({
   // VOTE phase
   if (isSuspended) {
     return (
-      <footer className={`${footerCls} p-2.5 flex items-center justify-between gap-2`}>
-        <div className="flex items-center gap-2 text-xs font-medium text-amber-800">
-          <Ban className="w-4 h-4 text-amber-600 shrink-0" />
-          <span>Kamu sedang diskors hari ini dan tidak bisa ikut voting.</span>
+      <footer
+        style={footerStyle}
+        className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-2 text-[14px] font-semibold min-w-0">
+          <Ban className="w-4 h-4 shrink-0" style={{ color: 'var(--merah)' }} />
+          <span className="truncate">
+            Kamu sedang diskors hari ini dan tidak bisa ikut voting.
+          </span>
         </div>
         {!isMultiplayer ? (
-          <button
-            type="button"
-            onClick={() => onSubmitVote(true)}
-            className="shrink-0 px-3 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-heading font-bold text-xs cursor-pointer"
+          <GameButton
+            variant="utama"
+            size="sedang"
+            theme="light"
+            loading={isSubmitting}
+            onClick={() => triggerVoteSubmit(true)}
+            className="shrink-0"
           >
             Lanjutkan Voting
-          </button>
+          </GameButton>
         ) : isRoomHost ? (
-          <button
-            type="button"
-            onClick={onForceResolveVote}
-            className="shrink-0 px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-[11px] font-bold text-white cursor-pointer"
+          <GameButton
+            variant="garis"
+            size="sedang"
+            theme="light"
+            onClick={() => {
+              soundEngine.playClick();
+              onForceResolveVote();
+            }}
+            className="shrink-0"
           >
             Selesaikan
-          </button>
+          </GameButton>
         ) : null}
       </footer>
     );
@@ -471,48 +643,77 @@ export const ActionDock: React.FC<ActionDockProps> = ({
 
   if (isMultiplayer && hasSubmittedPhaseAction) {
     return (
-      <footer className={`${footerCls} p-3 flex items-center justify-between gap-2`}>
-        <div className="flex items-center gap-2 text-xs font-mono-ledger font-bold text-amber-800">
-          <Clock className="w-4 h-4 animate-pulse" />
-          <span>
-            Suara masuk {phaseProgress ? `(${phaseProgress.submitted}/${phaseProgress.total})` : '...'}
-          </span>
-        </div>
-        {isRoomHost && (
-          <button
-            type="button"
-            onClick={onForceResolveVote}
-            className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-[11px] font-bold text-white cursor-pointer"
-          >
-            Selesaikan
-          </button>
-        )}
-      </footer>
+      <>
+        {stampOverlay}
+        <footer
+          style={footerStyle}
+          className="relative z-20 shrink-0 p-2 flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2 text-[14px] font-mono-ledger font-bold min-w-0">
+            <Clock className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              Suara masuk {phaseProgress ? `(${phaseProgress.submitted}/${phaseProgress.total})` : '...'}
+            </span>
+          </div>
+          {isRoomHost && (
+            <GameButton
+              variant="garis"
+              size="sedang"
+              theme="light"
+              onClick={() => {
+                soundEngine.playClick();
+                onForceResolveVote();
+              }}
+              className="shrink-0"
+            >
+              Selesaikan
+            </GameButton>
+          )}
+        </footer>
+      </>
     );
   }
 
   return (
-    <footer className={`${footerCls} p-2.5 flex items-center gap-2`}>
-      <button
-        type="button"
-        onClick={() => onSubmitVote(true)}
-        className="px-3.5 py-2.5 rounded-md bg-slate-200 hover:bg-slate-300 border border-slate-300 text-slate-800 font-heading font-bold text-xs cursor-pointer transition"
+    <>
+      {stampOverlay}
+      <footer
+        style={footerStyle}
+        className="relative z-20 shrink-0 p-2 flex items-center gap-2"
       >
-        LEWATI
-      </button>
-      <button
-        type="button"
-        disabled={!selectedTarget}
-        onClick={() => onSubmitVote(false)}
-        className="flex-1 py-2.5 rounded-md bg-red-600 hover:bg-red-500 disabled:bg-slate-200 disabled:text-slate-400 text-white font-heading font-extrabold text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 cursor-pointer transition shadow-sm"
-      >
-        <Gavel className="w-4 h-4" />
-        <span>
-          {selectedTarget
-            ? `PECAT #${selectedTarget.seat} ${selectedTarget.name.replace(' (Bot)', '').toUpperCase()}`
-            : 'TAP 1 ORANG UNTUK DIPECAT'}
-        </span>
-      </button>
-    </footer>
+        <GameButton
+          variant="garis"
+          size="besar"
+          theme="light"
+          loading={isSubmitting}
+          onClick={() => triggerVoteSubmit(true)}
+          className="shrink-0"
+        >
+          LEWATI
+        </GameButton>
+        <GameButton
+          variant="stempel"
+          size="besar"
+          theme="light"
+          fullWidth
+          disabled={!selectedTarget}
+          loading={isSubmitting}
+          onClick={() => triggerVoteSubmit(false)}
+          className="min-w-0 flex-1"
+        >
+          <Gavel className="w-4 h-4 shrink-0" />
+          {selectedTarget ? (
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <span className="shrink-0 font-mono-ledger">
+                PECAT #{selectedTarget.seat}
+              </span>
+              <span className="truncate">{cleanTargetName}</span>
+            </span>
+          ) : (
+            <span>Pilih 1 orang dulu</span>
+          )}
+        </GameButton>
+      </footer>
+    </>
   );
 };

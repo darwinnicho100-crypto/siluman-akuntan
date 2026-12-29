@@ -1,5 +1,34 @@
 @import "tailwindcss";
 
+:root {
+  --tinta: #16211C;
+  --kertas: #F7F9F8;
+  --garis-kertas: #DCE9E1;
+  --hijau: #1F5C45;
+  --hijau-bawah: #123829;
+  --kuning: #E3B23C;
+  --kuning-bawah: #8F6A14;
+  --merah: #B3261E;
+  --merah-bawah: #6E1510;
+  --panel-malam: #1A2621;
+  --garis-malam: #3A4A43;
+  --teks-malam: #E8EFEB;
+  --teks-bahaya: #F08A80;
+  --putih: #FFFFFF;
+  --radius: 3px;
+
+  /* Derived accessible muted tones strictly mixed from palette tokens */
+  --tinta-redup: color-mix(in srgb, var(--tinta) 74%, var(--kertas));
+  --teks-malam-redup: color-mix(in srgb, var(--teks-malam) 78%, var(--panel-malam));
+  --kertas-aktif: color-mix(in srgb, var(--kuning) 22%, var(--kertas));
+  --malam-aktif: color-mix(in srgb, var(--kuning) 16%, var(--panel-malam));
+  --kertas-bahaya: color-mix(in srgb, var(--merah) 10%, var(--kertas));
+  --malam-bahaya: color-mix(in srgb, var(--merah) 18%, var(--panel-malam));
+  --kertas-hijau: color-mix(in srgb, var(--hijau) 11%, var(--kertas));
+  --malam-hijau: color-mix(in srgb, var(--hijau) 24%, var(--panel-malam));
+  --scrim: rgba(22, 33, 28, 0.76);
+}
+
 @layer base {
   html,
   body,
@@ -7,12 +36,13 @@
     height: 100dvh;
     width: 100%;
     overflow: hidden;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #0a0d12;
-    color: #eceff4;
+    font-family: 'IBM Plex Sans Condensed', system-ui, -apple-system, sans-serif;
+    background-color: var(--panel-malam);
+    color: var(--teks-malam);
   }
 }
 
+/* Preserved strictly for PhaseBanner (JANGAN DIUBAH) */
 .font-display {
   font-family: 'Cinzel', Georgia, serif;
 }
@@ -21,11 +51,19 @@
   font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
 }
 
-.font-mono-ledger {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+/* Redesigned UI typography */
+.font-ui {
+  font-family: 'IBM Plex Sans Condensed', system-ui, -apple-system, sans-serif;
 }
 
-/* Layered Atmospheric Phase Backgrounds */
+.font-mono-ledger {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* ==========================================================================
+   PRESERVED: Layered Atmospheric Phase Backgrounds & PhaseBanner animations
+   (JANGAN DIUBAH: PERGANTIAN HARI)
+   ========================================================================== */
 .bg-stage {
   position: relative;
   transition: background 0.55s ease, color 0.35s ease;
@@ -69,7 +107,6 @@
   color: #eceff4;
 }
 
-/* Bright Daylight Themes (Wolvesville contrast) */
 .bg-phase-morning {
   background:
     radial-gradient(ellipse 85% 55% at 50% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
@@ -89,68 +126,6 @@
     radial-gradient(ellipse 85% 50% at 50% 0%, rgba(254, 202, 202, 0.42), transparent 60%),
     #f6eff0;
   color: #0f172a;
-}
-
-/* Custom subtle ledger scrollbar */
-.ledger-scroll::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-.ledger-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.ledger-scroll::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.35);
-  border-radius: 9999px;
-}
-.ledger-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.55);
-}
-
-.audit-stamp {
-  border: 2px solid currentColor;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  font-family: 'Cinzel', 'JetBrains Mono', serif;
-  font-weight: 800;
-}
-
-/* GPU-accelerated Keyframe Animations */
-@keyframes stampSlam {
-  0% {
-    opacity: 0;
-    transform: scale(2.3) rotate(-24deg);
-  }
-  65% {
-    opacity: 1;
-    transform: scale(0.92) rotate(-10deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(-12deg);
-  }
-}
-
-@keyframes msgSlideIn {
-  0% {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes cardEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(6px) scale(0.97);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 
 @keyframes phaseBannerPop {
@@ -208,88 +183,6 @@
   }
 }
 
-@keyframes speechPop {
-  0% {
-    opacity: 0;
-    transform: translateY(6px) scale(0.9);
-  }
-  12% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  88% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.96);
-  }
-}
-
-@keyframes roleRevealIn {
-  0% {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes targetGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.7), 0 0 14px rgba(245, 158, 11, 0.25);
-  }
-  50% {
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.95), 0 0 20px rgba(245, 158, 11, 0.42);
-  }
-}
-
-@keyframes cashHit {
-  0% {
-    transform: scale(1);
-  }
-  30% {
-    transform: scale(1.12);
-    color: #ef4444;
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes floatSlow {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(2deg);
-  }
-}
-
-@keyframes urgentTick {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.07);
-  }
-}
-
-.animate-stamp-slam {
-  animation: stampSlam 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-msg-in {
-  animation: msgSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-card-in {
-  animation: cardEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .animate-phase-banner {
   animation: phaseBannerPop 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -302,26 +195,416 @@
   animation: cloudDrift 1.35s ease-in-out both;
 }
 
+/* ==========================================================================
+   REDESIGNED OFFICE LEDGER SURFACES & SCROLLBAR
+   ========================================================================== */
+.ledger-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.ledger-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ledger-scroll::-webkit-scrollbar-thumb {
+  background: var(--garis-malam);
+  border-radius: var(--radius);
+}
+
+.surface-paper {
+  background-color: var(--kertas);
+  color: var(--tinta);
+  border-color: var(--garis-kertas);
+}
+
+.surface-night {
+  background-color: var(--panel-malam);
+  color: var(--teks-malam);
+  border-color: var(--garis-malam);
+}
+
+.ledger-ruled-light {
+  background-color: var(--kertas);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    var(--garis-kertas) 31px,
+    var(--garis-kertas) 32px
+  );
+  color: var(--tinta);
+}
+
+.ledger-ruled-night {
+  background-color: var(--panel-malam);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 31px,
+    color-mix(in srgb, var(--garis-malam) 55%, transparent) 31px,
+    color-mix(in srgb, var(--garis-malam) 55%, transparent) 32px
+  );
+  color: var(--teks-malam);
+}
+
+.audit-stamp {
+  border: 2px solid var(--merah);
+  outline: 2px solid var(--merah);
+  outline-offset: -5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-weight: 700;
+  border-radius: var(--radius);
+}
+
+/* ==========================================================================
+   GAME BUTTON SYSTEM (6 Variants, tactile press, zero blur, zero layout shift)
+   ========================================================================== */
+@layer components {
+.game-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius);
+  font-family: 'IBM Plex Sans Condensed', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, background-color 120ms ease-out;
+  white-space: nowrap;
+}
+
+.game-btn-besar {
+  min-height: 48px;
+  padding: 8px 16px;
+  font-size: 16px;
+}
+
+.game-btn-sedang {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+
+.game-btn-ikon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 14px;
+}
+
+.game-btn-mark {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  font-size: 12px;
+}
+
+/* Colored tactile buttons reserve 4px bottom space so press never shifts layout */
+.game-btn-utama,
+.game-btn-aksi-malam,
+.game-btn-stempel {
+  margin-bottom: 4px;
+  border: 2px solid var(--tinta);
+}
+
+.game-btn-utama {
+  background-color: var(--hijau);
+  color: var(--putih);
+  box-shadow: 0 4px 0 0 var(--hijau-bawah);
+}
+
+.game-btn-aksi-malam {
+  background-color: var(--kuning);
+  color: var(--tinta);
+  box-shadow: 0 4px 0 0 var(--kuning-bawah);
+}
+
+.game-btn-stempel {
+  background-color: var(--merah);
+  color: var(--putih);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 0 0 var(--merah-bawah), inset 0 0 0 2px var(--merah), inset 0 0 0 4px var(--putih);
+}
+
+/* Garis (outline) */
+.game-btn-garis {
+  background-color: transparent;
+  border: 2px solid var(--tinta);
+  color: var(--tinta);
+  margin-bottom: 4px;
+  box-shadow: 0 4px 0 0 var(--tinta);
+}
+
+.game-btn-garis[data-theme="dark"] {
+  border-color: var(--teks-malam);
+  color: var(--teks-malam);
+  box-shadow: 0 4px 0 0 var(--garis-malam);
+}
+
+/* Sakelar / Active pressed toggle (e.g. Siap Vote) */
+.game-btn-garis[data-active="true"] {
+  background-color: var(--hijau);
+  border-color: var(--tinta);
+  color: var(--putih);
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 transparent;
+}
+
+.game-btn-garis[data-theme="dark"][data-active="true"] {
+  background-color: var(--hijau);
+  border-color: var(--teks-malam);
+  color: var(--putih);
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 transparent;
+}
+
+/* Tab (archive folder tab merging into panel below) */
+.game-btn-tab {
+  border-radius: var(--radius) var(--radius) 0 0;
+  border: 2px solid var(--garis-kertas);
+  border-bottom: 0;
+  background-color: var(--garis-kertas);
+  color: var(--tinta-redup);
+  margin-bottom: 0;
+}
+
+.game-btn-tab[data-active="true"] {
+  background-color: var(--kertas);
+  border-color: var(--tinta);
+  color: var(--tinta);
+  position: relative;
+  z-index: 2;
+  margin-bottom: -2px;
+  padding-bottom: 10px;
+}
+
+.game-btn-tab[data-theme="dark"] {
+  border-color: var(--garis-malam);
+  background-color: color-mix(in srgb, var(--panel-malam) 78%, var(--tinta));
+  color: var(--teks-malam-redup);
+}
+
+.game-btn-tab[data-theme="dark"][data-active="true"] {
+  background-color: var(--panel-malam);
+  border-color: var(--kuning);
+  color: var(--kuning);
+  position: relative;
+  z-index: 2;
+  margin-bottom: -2px;
+  padding-bottom: 10px;
+}
+
+/* Ikon */
+.game-btn-ikon-v {
+  background-color: var(--kertas);
+  border: 2px solid var(--tinta);
+  color: var(--tinta);
+}
+
+.game-btn-ikon-v[data-theme="dark"] {
+  background-color: var(--panel-malam);
+  border-color: var(--garis-malam);
+  color: var(--teks-malam);
+}
+
+.game-btn-ikon-v[data-active="true"] {
+  background-color: var(--kuning);
+  border-color: var(--tinta);
+  color: var(--tinta);
+}
+
+/* Hover ONLY on mouse/fine-pointer devices */
+@media (hover: hover) and (pointer: fine) {
+  .game-btn-utama:hover:not(:disabled):not([data-pressed="true"]) {
+    background-color: color-mix(in srgb, var(--hijau) 88%, var(--putih));
+  }
+  .game-btn-aksi-malam:hover:not(:disabled):not([data-pressed="true"]) {
+    background-color: color-mix(in srgb, var(--kuning) 88%, var(--putih));
+  }
+  .game-btn-stempel:hover:not(:disabled):not([data-pressed="true"]) {
+    background-color: color-mix(in srgb, var(--merah) 88%, var(--putih));
+  }
+  .game-btn-garis:hover:not(:disabled):not([data-active="true"]) {
+    background-color: var(--garis-kertas);
+  }
+  .game-btn-garis[data-theme="dark"]:hover:not(:disabled):not([data-active="true"]) {
+    background-color: color-mix(in srgb, var(--garis-malam) 45%, var(--panel-malam));
+  }
+  .game-btn-ikon-v:hover:not(:disabled) {
+    background-color: var(--garis-kertas);
+  }
+  .game-btn-ikon-v[data-theme="dark"]:hover:not(:disabled) {
+    border-color: var(--kuning);
+  }
+  .game-btn-tab:hover:not(:disabled):not([data-active="true"]) {
+    color: var(--tinta);
+  }
+  .game-btn-tab[data-theme="dark"]:hover:not(:disabled):not([data-active="true"]) {
+    color: var(--teks-malam);
+  }
+}
+
+/* Press physics: 60ms down, 4px drop, bottom edge disappears */
+.game-btn-utama:active:not(:disabled),
+.game-btn-aksi-malam:active:not(:disabled),
+.game-btn-stempel:active:not(:disabled),
+.game-btn-garis:active:not(:disabled),
+.game-btn-utama[data-pressed="true"]:not(:disabled),
+.game-btn-aksi-malam[data-pressed="true"]:not(:disabled),
+.game-btn-stempel[data-pressed="true"]:not(:disabled),
+.game-btn-garis[data-pressed="true"]:not(:disabled) {
+  transition-duration: 60ms;
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 transparent;
+}
+
+.game-btn-stempel:active:not(:disabled),
+.game-btn-stempel[data-pressed="true"]:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--merah), inset 0 0 0 4px var(--putih);
+}
+
+.game-btn-ikon-v:active:not(:disabled),
+.game-btn-ikon-v[data-pressed="true"]:not(:disabled) {
+  transition-duration: 60ms;
+  transform: translateY(2px);
+}
+
+/* Clear focus-visible outline (3px) in both day and night */
+.game-btn:focus-visible,
+.game-btn[data-focused="true"],
+.ui-focus:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+.game-btn[data-theme="dark"]:focus-visible,
+.game-btn[data-theme="dark"][data-focused="true"],
+.ui-focus-dark:focus-visible {
+  outline: 3px solid var(--teks-malam);
+  outline-offset: 2px;
+}
+
+/* Disabled: flat, no bottom edge, readable contrast */
+.game-btn:disabled {
+  cursor: not-allowed;
+  transform: translateY(2px);
+  box-shadow: none !important;
+  background-color: var(--garis-kertas);
+  border-color: var(--tinta-redup);
+  color: var(--tinta-redup);
+}
+
+.game-btn[data-theme="dark"]:disabled {
+  background-color: var(--panel-malam);
+  border-color: var(--garis-malam);
+  color: var(--teks-malam-redup);
+}
+
+.game-btn-tab:disabled {
+  transform: none;
+}
+}
+
+/* ==========================================================================
+   NEW ANIMATIONS (respecting prefers-reduced-motion)
+   ========================================================================== */
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+  }
+}
+
+@keyframes pecatStampFlash {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(-10deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.98) rotate(-6deg);
+  }
+}
+
+@keyframes speechPop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  88% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes cashHit {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stampSlam 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pecat-flash {
+  animation: pecatStampFlash 280ms ease-out forwards;
+}
+
 .animate-speech-pop {
-  animation: speechPop 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-role-reveal {
-  animation: roleRevealIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-target-glow {
-  animation: targetGlow 1.8s ease-in-out infinite;
+  animation: speechPop 6s ease-out forwards;
 }
 
 .animate-cash-hit {
-  animation: cashHit 0.55s ease-out;
+  animation: cashHit 400ms ease-out;
 }
 
-.animate-float-slow {
-  animation: floatSlow 6.5s ease-in-out infinite;
-}
-
-.animate-urgent-tick {
-  animation: urgentTick 0.6s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+  .game-btn,
+  .animate-stamp-slam,
+  .animate-pecat-flash,
+  .animate-speech-pop,
+  .animate-cash-hit {
+    animation: none !important;
+    transition: none !important;
+  }
 }

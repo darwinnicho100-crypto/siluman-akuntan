@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ROLES } from '../data/roles';
 import { GamePhase, RoleId, RuleMode, StreamItem } from '../types/game';
+import { GameButton } from './GameButton';
 
 interface StreamPanelProps {
   items: StreamItem[];
@@ -41,7 +42,6 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
   const isPro = ruleMode === 'pro';
   const myRole = ROLES[humanRoleId];
 
-  // Auto-switch to Aksi Malam tab whenever NIGHT begins
   useEffect(() => {
     if (phase === 'NIGHT') {
       setNightTab('night');
@@ -65,45 +65,64 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [displayedItems.length, nightTab, phase]);
 
+  const rowDivider = isLight
+    ? '1px solid var(--garis-kertas)'
+    : '1px solid var(--garis-malam)';
+
   return (
     <section
       aria-label="Pesan & Kejadian"
       className="relative z-10 flex-1 min-h-0 flex flex-col overflow-hidden"
     >
-      {/* Wolvesville-style Night Tab Split: Aksi Malam | Chat Siang */}
+      {/* Archive Folder Tabs for Night Split */}
       {phase === 'NIGHT' && (
-        <div className="shrink-0 px-3 pt-2 pb-1 flex items-center gap-1.5 border-b border-slate-800/80 bg-[#0b0f17]/80">
-          <button
-            type="button"
+        <div
+          className="shrink-0 px-2 sm:px-4 pt-2 flex items-end gap-1"
+          style={{
+            borderBottom: '2px solid var(--garis-malam)',
+          }}
+        >
+          <GameButton
+            variant="tab"
+            size="sedang"
+            theme="dark"
+            active={nightTab === 'night'}
             onClick={() => setNightTab('night')}
-            className={`flex-1 py-1.5 px-2.5 rounded-md font-heading text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              nightTab === 'night'
-                ? 'bg-indigo-600 text-white shadow'
-                : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
-            }`}
+            className="flex-1"
           >
-            <Moon className="w-3.5 h-3.5" />
+            <Moon className="w-4 h-4 shrink-0" />
             <span>Aksi Malam</span>
-          </button>
-          <button
-            type="button"
+          </GameButton>
+          <GameButton
+            variant="tab"
+            size="sedang"
+            theme="dark"
+            active={nightTab === 'day'}
             onClick={() => setNightTab('day')}
-            className={`flex-1 py-1.5 px-2.5 rounded-md font-heading text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              nightTab === 'day'
-                ? 'bg-slate-700 text-white shadow'
-                : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
-            }`}
+            className="flex-1"
           >
-            <MessageSquare className="w-3.5 h-3.5" />
+            <MessageSquare className="w-4 h-4 shrink-0" />
             <span>Chat Siang</span>
-          </button>
+          </GameButton>
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto ledger-scroll px-2.5 sm:px-4 py-2 space-y-1.5">
+      {/* Ruled Ledger Rows (NO cards wrapping every message) */}
+      <div
+        className={`flex-1 min-h-0 overflow-y-auto ledger-scroll ${
+          isLight ? 'ledger-ruled-light' : 'ledger-ruled-night'
+        }`}
+      >
         {phase === 'NIGHT' && nightTab === 'night' && (
-          <div className="rounded-lg border border-indigo-500/50 bg-indigo-950/50 px-3 py-2 text-xs text-indigo-100 flex items-center gap-2">
-            <Moon className="w-4 h-4 text-indigo-300 shrink-0" />
+          <div
+            className="px-3 sm:px-4 py-2 text-[14px] flex items-center gap-2"
+            style={{
+              borderBottom: rowDivider,
+              borderLeft: '4px solid var(--kuning)',
+              backgroundColor: 'var(--malam-aktif)',
+            }}
+          >
+            <Moon className="w-4 h-4 shrink-0" style={{ color: 'var(--kuning)' }} />
             <span>
               <strong>{myRole.abilityName}:</strong> {myRole.nightPrompt}
             </span>
@@ -116,59 +135,58 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
             return (
               <article
                 key={item.id}
-                className={`animate-msg-in rounded-lg border p-2.5 space-y-1.5 ${
-                  isLight
-                    ? 'bg-rose-50 border-rose-300 text-rose-950 shadow-xs'
-                    : 'bg-[#1a140c]/90 border-amber-600/70 text-slate-100'
-                }`}
+                className="px-3 sm:px-4 py-2 space-y-1"
+                style={{
+                  borderBottom: rowDivider,
+                  borderLeft: '4px solid var(--merah)',
+                  backgroundColor: isLight ? 'var(--kertas-bahaya)' : 'var(--malam-bahaya)',
+                }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div
-                    className={`flex items-center gap-1.5 font-heading text-xs font-extrabold ${
-                      isLight ? 'text-rose-700' : 'text-amber-400'
-                    }`}
+                    className="flex items-center gap-2 text-[14px] font-bold"
+                    style={{ color: isLight ? 'var(--merah)' : 'var(--teks-bahaya)' }}
                   >
-                    <FileText className="w-3.5 h-3.5" />
+                    <FileText className="w-4 h-4 shrink-0" />
                     <span>{isPro ? memo.scheme.name : `Kabar Pagi • Hari ${memo.day}`}</span>
                   </div>
                   <span
-                    className={`font-mono-ledger text-[11px] font-bold px-2 py-0.5 rounded border ${
-                      isLight
-                        ? 'bg-rose-600 text-white border-rose-700'
-                        : 'text-red-300 bg-red-950/80 border-red-700/70'
-                    }`}
+                    className="font-mono-ledger text-[14px] font-bold px-2 py-0.5 rounded-[3px]"
+                    style={{
+                      backgroundColor: 'var(--merah)',
+                      color: 'var(--putih)',
+                    }}
                   >
                     -Rp {memo.actualLoss} Jt
                   </span>
                 </div>
 
-                <p className={`text-xs font-semibold leading-snug ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+                <p className="text-[14px] font-semibold leading-snug">
                   {isPro ? memo.scheme.headline : memo.simpleSummary ?? item.body}
                 </p>
 
                 {isPro && (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
                     {memo.divisionChain.map((div) => (
                       <span
                         key={div}
-                        className={`text-[10px] font-mono-ledger font-bold px-2 py-0.5 rounded border ${
-                          isLight
-                            ? 'bg-amber-100 text-amber-900 border-amber-300'
-                            : 'bg-amber-950/80 text-amber-300 border-amber-700/60'
-                        }`}
+                        className="text-[12px] font-mono-ledger font-bold px-2 py-0.5 rounded-[3px]"
+                        style={{
+                          border: isLight ? '1px solid var(--tinta)' : '1px solid var(--garis-malam)',
+                        }}
                       >
                         {div}
                       </span>
                     ))}
                     {memo.dualControlHalved && (
                       <span
-                        className={`ml-auto inline-flex items-center gap-1 text-[10px] font-mono-ledger rounded px-2 py-0.5 border ${
-                          isLight
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            : 'text-emerald-300 bg-emerald-950/60 border-emerald-700/60'
-                        }`}
+                        className="ml-auto inline-flex items-center gap-1 text-[12px] font-mono-ledger font-bold px-2 py-0.5 rounded-[3px]"
+                        style={{
+                          backgroundColor: 'var(--hijau)',
+                          color: 'var(--putih)',
+                        }}
                       >
-                        <ShieldCheck className="w-3 h-3" />
+                        <ShieldCheck className="w-3.5 h-3.5" />
                         Kasir Tahan 50%
                       </span>
                     )}
@@ -182,30 +200,38 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
             return (
               <article
                 key={item.id}
-                className={`animate-msg-in rounded-lg border px-2.5 py-2 flex items-start gap-2 ${
-                  item.isUrgent
+                className="px-3 sm:px-4 py-2 flex items-start gap-2"
+                style={{
+                  borderBottom: rowDivider,
+                  borderLeft: item.isUrgent
+                    ? '4px solid var(--merah)'
+                    : '4px solid var(--hijau)',
+                  backgroundColor: item.isUrgent
                     ? isLight
-                      ? 'bg-rose-50 border-rose-300 text-rose-950'
-                      : 'bg-red-950/40 border-red-700/70 text-red-100'
+                      ? 'var(--kertas-bahaya)'
+                      : 'var(--malam-bahaya)'
                     : isLight
-                    ? 'bg-sky-50 border-sky-300 text-sky-950'
-                    : 'bg-slate-900/85 border-sky-800/70 text-slate-100'
-                }`}
+                    ? 'var(--kertas-hijau)'
+                    : 'var(--malam-hijau)',
+                }}
               >
                 <Lock
-                  className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${
-                    item.isUrgent
+                  className="w-4 h-4 mt-0.5 shrink-0"
+                  style={{
+                    color: item.isUrgent
                       ? isLight
-                        ? 'text-rose-600'
-                        : 'text-red-400'
+                        ? 'var(--merah)'
+                        : 'var(--teks-bahaya)'
                       : isLight
-                      ? 'text-sky-600'
-                      : 'text-sky-400'
-                  }`}
+                      ? 'var(--hijau)'
+                      : 'var(--kuning)',
+                  }}
                 />
-                <div className="text-xs leading-snug">
-                  <span className="font-mono-ledger font-bold mr-1.5">{item.title}:</span>
-                  <span className="font-medium">{item.body}</span>
+                <div className="text-[14px] leading-snug">
+                  <span className="font-mono-ledger text-[12px] font-bold mr-2 uppercase">
+                    {item.title}:
+                  </span>
+                  <span>{item.body}</span>
                 </div>
               </article>
             );
@@ -215,21 +241,18 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
             return (
               <article
                 key={item.id}
-                className={`animate-msg-in rounded-lg border px-2.5 py-2 space-y-0.5 ${
-                  isLight
-                    ? 'bg-amber-50 border-amber-400 text-amber-950'
-                    : 'border-amber-500/80 bg-amber-950/40 text-amber-100'
-                }`}
+                className="px-3 sm:px-4 py-2 space-y-1"
+                style={{
+                  borderBottom: rowDivider,
+                  borderLeft: '4px solid var(--kuning)',
+                  backgroundColor: isLight ? 'var(--kertas-aktif)' : 'var(--malam-aktif)',
+                }}
               >
-                <div
-                  className={`flex items-center gap-1.5 text-[11px] font-mono-ledger font-bold ${
-                    isLight ? 'text-amber-800' : 'text-amber-300'
-                  }`}
-                >
-                  <AlertTriangle className="w-3.5 h-3.5" />
+                <div className="flex items-center gap-2 text-[12px] font-mono-ledger font-bold uppercase">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>{item.title ?? 'SKORSING HRD'}</span>
                 </div>
-                <p className="text-xs font-medium leading-snug">{item.body}</p>
+                <p className="text-[14px] font-semibold leading-snug">{item.body}</p>
               </article>
             );
           }
@@ -238,21 +261,19 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
             return (
               <article
                 key={item.id}
-                className={`animate-msg-in rounded-lg border px-2.5 py-2 space-y-0.5 ${
-                  item.isUrgent
-                    ? isLight
-                      ? 'bg-rose-50 border-rose-300 text-rose-950'
-                      : 'bg-red-950/40 border-red-700/70 text-slate-100'
-                    : isLight
-                    ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                    : 'bg-emerald-950/35 border-emerald-700/70 text-slate-100'
-                }`}
+                className="px-3 sm:px-4 py-2 space-y-1"
+                style={{
+                  borderBottom: rowDivider,
+                  borderLeft: item.isUrgent
+                    ? '4px solid var(--merah)'
+                    : '4px solid var(--hijau)',
+                }}
               >
-                <div className="flex items-center gap-1.5 text-[11px] font-mono-ledger font-bold">
-                  <Gavel className={`w-3.5 h-3.5 ${isLight ? 'text-rose-600' : 'text-amber-400'}`} />
+                <div className="flex items-center gap-2 text-[12px] font-mono-ledger font-bold uppercase">
+                  <Gavel className="w-4 h-4 shrink-0" />
                   <span>HASIL VOTING • HARI {item.day}</span>
                 </div>
-                <p className="text-xs font-semibold leading-snug">{item.body}</p>
+                <p className="text-[14px] font-semibold leading-snug">{item.body}</p>
               </article>
             );
           }
@@ -264,39 +285,47 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
             return (
               <div
                 key={item.id}
-                className={`animate-msg-in rounded-lg border px-2.5 py-1.5 ${
-                  mentionedMe
+                className="px-3 sm:px-4 py-2"
+                style={{
+                  borderBottom: rowDivider,
+                  borderLeft: mentionedMe ? '4px solid var(--kuning)' : '4px solid transparent',
+                  backgroundColor: mentionedMe
                     ? isLight
-                      ? 'bg-pink-100/90 border-pink-300 border-l-4 border-l-rose-500 text-slate-900'
-                      : 'bg-pink-950/50 border-pink-500/50 border-l-4 border-l-rose-400 text-pink-50'
-                    : isLight
-                    ? 'bg-white border-slate-200 text-slate-900 shadow-2xs'
-                    : 'bg-slate-900/80 border-slate-800/80 text-slate-100'
-                }`}
+                      ? 'var(--kertas-aktif)'
+                      : 'var(--malam-aktif)'
+                    : 'transparent',
+                }}
               >
-                <div className="flex items-center justify-between gap-2 mb-0.5">
-                  <span
-                    className={`font-heading text-xs font-extrabold ${
-                      isLight ? 'text-slate-900' : 'text-amber-200'
-                    }`}
-                  >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[14px] font-bold flex items-center gap-1">
                     <span
-                      className={`font-mono-ledger mr-1 px-1 rounded text-[10px] ${
-                        isLight ? 'bg-slate-900 text-white' : 'bg-slate-800 text-amber-300'
-                      }`}
+                      className="font-mono-ledger text-[12px] px-1 rounded-[3px]"
+                      style={{
+                        backgroundColor: isLight ? 'var(--tinta)' : 'var(--kuning)',
+                        color: isLight ? 'var(--putih)' : 'var(--tinta)',
+                      }}
                     >
                       #{item.senderSeat}
                     </span>
-                    {item.senderName?.replace(' (Bot)', '')}
+                    <span>{item.senderName?.replace(' (Bot)', '')}</span>
                   </span>
-                  <span className={`text-[10px] font-mono-ledger ${isLight ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <span
+                    className="text-[12px] font-mono-ledger shrink-0"
+                    style={{
+                      color: isLight ? 'var(--tinta-redup)' : 'var(--teks-malam-redup)',
+                    }}
+                  >
                     {item.timestamp}
                   </span>
                 </div>
-                <p className={`text-xs leading-snug ${mentionedMe ? '' : isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+                <p className="text-[14px] leading-snug mt-1">
                   {item.body.split(/(#\d+)/g).map((part, idx) =>
                     /^#\d+$/.test(part) ? (
-                      <strong key={idx} className={isLight ? 'text-rose-600' : 'text-pink-300'}>
+                      <strong
+                        key={idx}
+                        className="font-mono-ledger"
+                        style={{ color: isLight ? 'var(--merah)' : 'var(--kuning)' }}
+                      >
                         {part}
                       </strong>
                     ) : (
@@ -314,13 +343,14 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({
           return (
             <div
               key={item.id}
-              className={`animate-msg-in rounded-md px-2.5 py-1 flex items-center justify-center gap-1.5 text-[11px] font-mono-ledger font-bold ${
-                isLight
-                  ? 'bg-slate-200/85 text-slate-700'
-                  : 'bg-slate-900/70 text-slate-400'
-              }`}
+              className="px-3 sm:px-4 py-1 flex items-center justify-center gap-2 text-[12px] font-mono-ledger font-bold uppercase"
+              style={{
+                borderBottom: rowDivider,
+                backgroundColor: isLight ? 'var(--garis-kertas)' : 'var(--panel-malam)',
+                color: isLight ? 'var(--tinta)' : 'var(--teks-malam-redup)',
+              }}
             >
-              <PhaseIcon className="w-3 h-3 shrink-0" />
+              <PhaseIcon className="w-3.5 h-3.5 shrink-0" />
               <span>{item.title ?? item.body}</span>
             </div>
           );

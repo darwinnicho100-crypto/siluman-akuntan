@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { getActiveRoleIds, ROLES } from '../data/roles';
 import { RoleId } from '../types/game';
 import { RoleEmblem } from './BrandIcons';
+import { GameButton } from './GameButton';
 
 interface RoleStripProps {
   humanRoleId: RoleId;
@@ -17,78 +18,69 @@ export const RoleStrip: React.FC<RoleStripProps> = ({
   const [inspectedRoleId, setInspectedRoleId] = useState<RoleId | null>(null);
   const activeRoleIds = getActiveRoleIds();
   const inspected = inspectedRoleId ? ROLES[inspectedRoleId] : null;
+  const theme = isLight ? 'light' : 'dark';
 
   return (
     <div
-      className={`relative z-20 shrink-0 border-b px-2 sm:px-4 py-1.5 transition-colors ${
-        isLight
-          ? 'bg-white/90 border-slate-200/90 text-slate-800'
-          : 'bg-[#0c111b]/90 border-slate-800/80 text-slate-200'
-      }`}
+      className="relative z-10 lg:hidden shrink-0 px-2 py-1"
+      style={{
+        backgroundColor: isLight ? 'var(--kertas)' : 'var(--panel-malam)',
+        borderBottom: isLight ? '1px solid var(--garis-kertas)' : '1px solid var(--garis-malam)',
+      }}
     >
-      <div className="flex items-center gap-1.5 overflow-x-auto ledger-scroll">
+      <div className="flex items-center gap-1 overflow-x-auto ledger-scroll">
         {activeRoleIds.map((roleId) => {
           const role = ROLES[roleId];
           const isDead = deadRoleIds.includes(roleId);
           const isMine = roleId === humanRoleId;
           const isSelected = inspectedRoleId === roleId;
-          const factionBorder =
-            role.faction === 'HITAM'
-              ? isLight
-                ? 'border-red-300 bg-red-50/80'
-                : 'border-red-800/70 bg-red-950/35'
-              : role.faction === 'NETRAL'
-              ? isLight
-                ? 'border-violet-300 bg-violet-50/80'
-                : 'border-violet-800/70 bg-violet-950/35'
-              : isLight
-              ? 'border-slate-200 bg-slate-50'
-              : 'border-slate-800 bg-slate-900/75';
 
           return (
-            <button
+            <GameButton
               key={roleId}
-              type="button"
+              variant="garis"
+              size="sedang"
+              theme={theme}
+              active={isSelected}
               onClick={() => setInspectedRoleId((prev) => (prev === roleId ? null : roleId))}
-              className={`shrink-0 px-1.5 py-0.5 rounded-md border flex items-center gap-1 transition cursor-pointer ${factionBorder} ${
-                isDead ? 'opacity-30 grayscale' : ''
-              } ${
-                isMine
-                  ? isLight
-                    ? 'ring-1 ring-amber-500 border-amber-400'
-                    : 'ring-1 ring-amber-400 border-amber-500'
-                  : ''
-              } ${isSelected ? 'ring-2 ring-sky-500' : ''}`}
               title={`${role.name}: ${role.summary}`}
+              className={`shrink-0 !mb-0 !shadow-none !px-2 text-[12px] ${
+                isDead ? 'opacity-50 line-through' : ''
+              }`}
+              style={
+                isMine && !isSelected
+                  ? {
+                      borderColor: 'var(--kuning)',
+                      borderWidth: '2px',
+                    }
+                  : !isSelected
+                  ? {
+                      borderColor: isLight ? 'var(--garis-kertas)' : 'var(--garis-malam)',
+                    }
+                  : undefined
+              }
             >
               <RoleEmblem roleId={roleId} className="w-4 h-4 shrink-0" />
-              <span
-                className={`text-[10px] font-heading font-bold whitespace-nowrap ${
-                  isDead ? 'line-through' : ''
-                } ${isLight ? 'text-slate-800' : 'text-slate-200'}`}
-              >
-                {role.shortName}
-              </span>
-            </button>
+              <span className="whitespace-nowrap">{role.shortName}</span>
+            </GameButton>
           );
         })}
       </div>
 
       {inspected && (
-        <button
-          type="button"
+        <GameButton
+          variant="garis"
+          size="sedang"
+          theme={theme}
+          fullWidth
           onClick={() => setInspectedRoleId(null)}
-          className={`mt-1.5 w-full text-left px-2.5 py-1.5 rounded-md border text-[11px] flex items-center gap-2 cursor-pointer transition ${
-            isLight
-              ? 'bg-slate-900 text-white border-slate-800'
-              : 'bg-slate-950 text-slate-100 border-amber-500/60'
-          }`}
+          className="mt-1 !mb-0 !shadow-none !justify-start text-left !whitespace-normal"
         >
           <RoleEmblem roleId={inspected.id} className="w-4 h-4 shrink-0" />
-          <span className="min-w-0 flex-1 whitespace-normal break-words leading-snug">
+          <span className="min-w-0 flex-1 text-[12px] leading-snug">
             <strong>{inspected.name}</strong> ({inspected.abilityName}): {inspected.summary}
           </span>
-        </button>
+        </GameButton>
       )}
     </div>
   );

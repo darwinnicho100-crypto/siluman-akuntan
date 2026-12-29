@@ -3,6 +3,7 @@ import { Lock, RotateCw, ArrowRight } from 'lucide-react';
 import { ROLES } from '../data/roles';
 import { RoleId } from '../types/game';
 import { soundEngine } from '../utils/sound';
+import { GameButton } from './GameButton';
 
 interface RouletteWheelProps {
   roleIds: RoleId[];
@@ -179,39 +180,56 @@ export const RouletteWheel: React.FC<RouletteWheelProps> = ({
     <div className="flex flex-col items-center gap-3">
       <div className="relative flex items-center justify-center">
         <div
-          className="absolute -top-1.5 left-1/2 -translate-x-1/2 z-10 w-0 h-0 border-l-[9px] border-l-transparent border-r-[9px] border-r-transparent border-t-[15px] border-t-amber-500 drop-shadow"
+          className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 w-0 h-0"
+          style={{
+            borderLeft: '9px solid transparent',
+            borderRight: '9px solid transparent',
+            borderTop: '15px solid var(--kuning)',
+          }}
           aria-hidden="true"
         />
-        <canvas ref={canvasRef} width={240} height={240} className="rounded-full shadow-lg" />
+        <canvas ref={canvasRef} width={240} height={240} />
       </div>
 
       {!lockedRoleId ? (
-        <button
-          type="button"
-          onClick={handleSpin}
+        <GameButton
+          variant="aksi-malam"
+          size="besar"
+          theme="dark"
+          fullWidth
           disabled={isSpinning}
-          className="w-full max-w-xs px-4 py-2.5 rounded bg-amber-600 hover:bg-amber-500 disabled:bg-slate-700 disabled:text-slate-400 text-slate-950 font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition cursor-pointer"
+          onClick={handleSpin}
+          className="max-w-xs"
         >
           <RotateCw className={`w-4 h-4 ${isSpinning ? 'animate-spin' : ''}`} />
-          {isSpinning ? 'MENGACAK PERAN...' : 'ACAK PERAN'}
-        </button>
+          <span>{isSpinning ? 'MENGACAK PERAN...' : 'ACAK PERAN'}</span>
+        </GameButton>
       ) : (
         <div className="w-full max-w-xs flex flex-col gap-2">
-          <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono-ledger text-amber-400 bg-amber-950/40 border border-amber-800/60 rounded py-1 px-2">
+          <div
+            className="flex items-center justify-center gap-2 text-[12px] font-mono-ledger font-bold rounded-[3px] py-1 px-2"
+            style={{
+              backgroundColor: 'var(--malam-aktif)',
+              border: '1px solid var(--kuning)',
+              color: 'var(--kuning)',
+            }}
+          >
             <Lock className="w-3.5 h-3.5" />
             <span>PERAN TERKUNCI</span>
           </div>
-          <button
-            type="button"
+          <GameButton
+            variant="utama"
+            size="besar"
+            theme="dark"
+            fullWidth
             onClick={() => {
               soundEngine.playClick();
               onAcceptAndEnter();
             }}
-            className="w-full px-4 py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition cursor-pointer"
           >
             <span>MULAI MAIN</span>
             <ArrowRight className="w-4 h-4" />
-          </button>
+          </GameButton>
         </div>
       )}
     </div>

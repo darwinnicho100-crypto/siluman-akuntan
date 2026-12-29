@@ -9,6 +9,7 @@ import { PhaseBanner } from './components/PhaseBanner';
 import { PlayerGrid, SpeechBubbleData } from './components/PlayerGrid';
 import { RoleRevealOverlay } from './components/RoleRevealOverlay';
 import { RoleStrip } from './components/RoleStrip';
+import { GameButton } from './components/GameButton';
 import { RoleCodexSidebar } from './components/RoleCodexSidebar';
 import { RouletteWheel } from './components/RouletteWheel';
 import { StreamPanel } from './components/StreamPanel';
@@ -1483,10 +1484,20 @@ export function App() {
         />
       ) : gameState.isMultiplayer && !mpRouletteAccepted && localPlayer && localRoleId ? (
         <div className="bg-stage bg-phase-lobby h-[100dvh] w-full flex flex-col items-center justify-center p-4">
-          <div className="relative z-10 w-full max-w-sm rounded-xl bg-[#0e131c]/92 backdrop-blur-md border border-slate-700/80 p-5 space-y-4 text-center shadow-2xl">
+          <div
+            className="relative z-10 w-full max-w-sm rounded-[3px] p-4 space-y-4 text-center"
+            style={{
+              backgroundColor: 'var(--panel-malam)',
+              border: '2px solid var(--garis-malam)',
+              color: 'var(--teks-malam)',
+            }}
+          >
             <div className="flex flex-col items-center gap-1">
               <SilumanLogo className="w-10 h-10" />
-              <div className="font-display text-base font-extrabold tracking-widest text-amber-300">
+              <div
+                className="font-mono-ledger text-[16px] font-bold tracking-widest"
+                style={{ color: 'var(--kuning)' }}
+              >
                 ROOM {gameState.roomCode}
               </div>
             </div>
@@ -1503,16 +1514,25 @@ export function App() {
             />
 
             {mpRouletteLockedRole && (
-              <div className="animate-card-in p-3 rounded-lg bg-slate-950/85 border border-amber-500/80 flex items-start gap-3 text-left">
-                <RoleEmblem roleId={mpRouletteLockedRole} className="w-9 h-9 shrink-0 mt-0.5" />
+              <div
+                className="p-3 rounded-[3px] flex items-start gap-3 text-left"
+                style={{
+                  backgroundColor: 'var(--malam-aktif)',
+                  border: '2px solid var(--kuning)',
+                }}
+              >
+                <RoleEmblem roleId={mpRouletteLockedRole} className="w-9 h-9 shrink-0 mt-1" />
                 <div className="min-w-0">
-                  <div className="font-heading text-sm font-bold text-slate-100">
+                  <div className="text-[16px] font-bold">
                     {ROLES[mpRouletteLockedRole].name}
                   </div>
-                  <div className="text-xs font-mono-ledger text-amber-400">
+                  <div
+                    className="text-[12px] font-mono-ledger font-semibold"
+                    style={{ color: 'var(--kuning)' }}
+                  >
                     {ROLES[mpRouletteLockedRole].abilityName}
                   </div>
-                  <p className="text-[11px] text-slate-300 leading-snug mt-0.5">
+                  <p className="text-[14px] leading-snug mt-1">
                     {ROLES[mpRouletteLockedRole].summary}
                   </p>
                 </div>
@@ -1554,18 +1574,27 @@ export function App() {
             />
 
             {hostDisconnected && (
-              <div className="relative z-30 shrink-0 bg-red-900/95 border-b border-red-500/80 px-3 py-2 flex items-center justify-between gap-2 text-white">
-                <div className="flex items-center gap-2 text-xs font-heading font-bold">
-                  <WifiOff className="w-4 h-4 text-red-200 shrink-0" />
+              <div
+                className="relative z-30 shrink-0 px-3 py-2 flex items-center justify-between gap-2"
+                style={{
+                  backgroundColor: 'var(--merah)',
+                  borderBottom: '2px solid var(--tinta)',
+                  color: 'var(--putih)',
+                }}
+              >
+                <div className="flex items-center gap-2 text-[14px] font-bold">
+                  <WifiOff className="w-4 h-4 shrink-0" />
                   <span>Host terputus — menunggu host kembali...</span>
                 </div>
-                <button
-                  type="button"
+                <GameButton
+                  variant="garis"
+                  size="sedang"
+                  theme="dark"
                   onClick={handleLeaveRoom}
-                  className="shrink-0 px-2.5 py-1 rounded bg-white text-red-900 font-heading font-bold text-[11px] cursor-pointer hover:bg-red-50"
+                  className="shrink-0"
                 >
                   Keluar ke Lobi
-                </button>
+                </GameButton>
               </div>
             )}
 
